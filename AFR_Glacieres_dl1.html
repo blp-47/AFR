@@ -17,6 +17,10 @@
   Congélateurs (même firmware, ID à flasher) : CONG_SG · CONG_NT · CONG_NV
   Chambres froides (même firmware, ID à flasher) : CF_SG · CF_NT · CF_NV
     (plage par défaut 14 → 18 °C tant qu'aucun réglage n'est enregistré)
+  Glacière de secours (même firmware, ID à flasher : SECOURS) : on choisit sur sa carte
+    la glacière qu'elle remplace -> glacieres_config/SECOURS/remplace = "NT1" (ou absent).
+    Le boîtier écrit alors ses mesures sous l'ID remplacé (état + historique, champ secours:true)
+    et garde son propre état dans glacieres/SECOURS.
   Les seuils servent dès maintenant à colorer les cartes ; ils serviront aussi
   de base aux alarmes (notifications) prévues plus tard.
 -->
@@ -71,6 +75,11 @@
   .card.cf{background:linear-gradient(160deg,rgba(34,211,238,.14),var(--surface) 55%);
     border:1.5px dashed rgba(103,232,249,.6)}
   .card.cf .g-name{color:#a5f3fc}
+  .card.sec{background:linear-gradient(160deg,rgba(245,158,11,.14),var(--surface) 55%)}
+  .card.sec .g-name{color:#fcd34d}
+  .sec-badge{font-size:11px;font-weight:700;color:#fcd34d;border:1px solid rgba(245,158,11,.5);border-radius:999px;padding:2px 8px;white-space:nowrap}
+  .sec-row{display:flex;align-items:center;gap:8px;margin-top:10px;font-size:12.5px;color:var(--muted)}
+  .sec-row select{flex:1;min-width:0;background:var(--bg);border:1px solid var(--border);color:var(--text);border-radius:9px;padding:8px 10px;font:inherit}
   .card .accent{position:absolute;left:0;top:0;bottom:0;width:3px}
   .row1{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
   .g-name{font-family:'Syne',sans-serif;font-weight:700;font-size:19px}
@@ -222,13 +231,16 @@ const SITES = [
   { code:'NT', nom:'NT',        ids:['NT1','NT2A','NT2B','CONG_NT','CF_NT'] },
   { code:'NV', nom:'NV',        ids:['NV','CONG_NV','CF_NV'] },
   { code:'Transport', nom:'Transport', ids:['Transport'] },
+  { code:'Secours', nom:'Secours', ids:['SECOURS'] },
 ];
 const ALL_IDS = SITES.flatMap(s=>s.ids);
 const isCong = id => id.startsWith('CONG_');
 const isCF   = id => id.startsWith('CF_');
+const isSec  = id => id==='SECOURS';                             // glacière de secours
+const GLAC_IDS = ALL_IDS.filter(i=>!isCong(i)&&!isCF(i)&&!isSec(i));   // glacières remplaçables
 const CF_DEF = { libelle:'Chambre froide', smin:14, smax:18 };   // consigne chambres froides
-const icoG  = id => isCong(id) ? '❄ ' : isCF(id) ? '🧊 ' : '';
-const nomG  = id => isCong(id) ? 'Congélateur '+id.slice(5) : isCF(id) ? 'Chambre froide '+id.slice(3) : id;   // CONG_NV → « Congélateur NV »
+const icoG  = id => isCong(id) ? '❄ ' : isCF(id) ? '🧊 ' : isSec(id) ? '🛟 ' : '';
+const nomG  = id => isCong(id) ? 'Congélateur '+id.slice(5) : isCF(id) ? 'Chambre froide '+id.slice(3) : isSec(id) ? 'Glacière de secours' : id;   // CONG_NV → « Congélateur NV »
 const ON_MS   = 5*60*1000;     // < 5 min : en ligne
 const LATE_MS = 15*60*1000;    // 5-15 min : en retard ; au-delà : hors ligne
 const SPARK_H = 6;             // heures affichées dans la mini-courbe
@@ -281,11 +293,14 @@ function horsPlage(id, v){
 
 // ================== Rendu ==================
 function render(){
+  const ae=document.activeElement; if(ae && ae.id==='secSel') return;   // ne pas refermer la liste « Remplace »
+  const remp=(cfg.SECOURS||{}).remplace||'';                            // glacière remplacée par le secours
+  const secOff = connState(live.SECOURS).key!=='on';                    // secours éteint : pas compté
   let on=0, alert=0, off=0;
   const html = SITES.map(site=>{
     const cards = site.ids.map(id=>{
       const d = live[id]; const c = cfg[id]||{}; const cs = connState(d);
-      if(cs.key==='on') on++; else off++;
+      if(cs.key==='on') on++; else if(!isSec(id)) off++;
       const v = d ? d.temp : null;
       const hp = (cs.key!=='none' && cs.key!=='off') ? horsPlage(id, v) : null;
       if(hp) alert++;
@@ -300,10 +315,11 @@ function render(){
         : hp==='bas'  ? `<div class="alert-txt" style="color:var(--crit)">▼ Trop froid</div>` : '';
       const open = openId===id;
       return `
-      <div class="card ${open?'open':''} ${isCong(id)?'cong':isCF(id)?'cf':''}" id="card_${id}">
+      <div class="card ${open?'open':''} ${isCong(id)?'cong':isCF(id)?'cf':isSec(id)?'sec':''}" id="card_${id}">
         <span class="accent" style="background:${accent}"></span>
         <div class="row1">
           <span class="g-name">${icoG(id)}${nomG(id)}</span>
+          ${remp===id?'<span class="sec-badge">🛟 Secours</span>':''}
           ${c.libelle?`<span class="g-lib">${esc(c.libelle)}</span>`:''}
           <span class="conn ${cs.cls}"><span class="cdot"></span>${cs.txt}</span>
         </div>
@@ -315,6 +331,7 @@ function render(){
           </div>
           <canvas class="spark" id="sp_${id}"></canvas>
         </div>
+        ${isSec(id)?secHtml(remp):''}
         <div class="meta">
           <span class="mn">Min <b>${f1(d&&d.min)}</b></span>
           <span class="mx">Max <b>${f1(d&&d.max)}</b></span>
@@ -329,11 +346,31 @@ function render(){
     return `<section class="site"><div class="site-h"><h2>${site.code}</h2><span class="line"></span></div><div class="grid">${cards}</div></section>`;
   }).join('');
   $('sites').innerHTML = html;
-  $('sumOn').textContent = `${on}/${ALL_IDS.length}`;
+  $('sumOn').textContent = `${on}/${ALL_IDS.length-(secOff?1:0)}`;
   $('sumAlert').textContent = alert;
   $('sumOff').textContent = off;
   ALL_IDS.forEach(drawSpark);
   if(openId) drawChart();
+}
+
+// Glacière de secours : choix de la glacière remplacée (lu par le boîtier à chaque envoi, ~1 min)
+function secHtml(remp){
+  return `<div class="sec-row"><label for="secSel">Remplace</label>
+    <select id="secSel" onchange="setSecours(this.value)" onblur="setTimeout(render,0)">
+      <option value="">— aucune (en réserve) —</option>
+      ${GLAC_IDS.map(i=>`<option value="${i}" ${i===remp?'selected':''}>${i}</option>`).join('')}
+    </select></div>`;
+}
+async function setSecours(v){
+  const cur=(cfg.SECOURS||{}).remplace||'';
+  const s=$('secSel'); if(s) s.blur();
+  if(v===cur) return;
+  const q = v ? `Utiliser la glacière de secours à la place de ${v} ?\n\nSes mesures seront enregistrées comme celles de ${v}. Éteindre le boîtier ${v} en panne.`
+              : `Remettre la glacière de secours en réserve (elle ne remplacera plus ${cur}) ?`;
+  if(!confirm(q)){ render(); return; }
+  if(DEMO){ cfg.SECOURS={...(cfg.SECOURS||{}), remplace:v||null}; render(); return; }
+  try{ await db.ref(`${CFG_PATH}/SECOURS`).update({ remplace:v||null, majRemplace:Date.now() }); }
+  catch(e){ alert('Erreur : '+e.message); render(); }
 }
 
 function battHtml(d){
@@ -610,7 +647,7 @@ async function cfgSave(id){
   if(smin!==null && smax!==null && smin>=smax){ m.className='cfg-msg ko'; m.textContent='Le seuil bas doit être inférieur au seuil haut.'; return; }
   const out={ libelle:$('lib_'+id).value.trim()||null, smin, smax, maj:Date.now() };
   if(DEMO){ cfg[id]=out; render(); m.className='cfg-msg ok'; m.textContent='Enregistré (démo, non envoyé).'; return; }
-  try{ await db.ref(`${CFG_PATH}/${id}`).set(out); m.className='cfg-msg ok'; m.textContent='Enregistré ✓'; }
+  try{ await db.ref(`${CFG_PATH}/${id}`).update(out); m.className='cfg-msg ok'; m.textContent='Enregistré ✓'; }
   catch(e){ m.className='cfg-msg ko'; m.textContent='Erreur : '+e.message; }
 }
 // Supprime les mesures dont la clé (ts ms) est <= cut, pour la liste d'ID donnée
