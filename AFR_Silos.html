@@ -346,6 +346,15 @@ const GEO_GT8  = geoSilo(2.325, 12, 0.51);
 //   >>> Prêt pour SG1-D dès que tu confirmes : geo:{ ...GEO_EQ26, densite:DENSITE.aliment }
 const GEO_EQ26 = geoSilo(2.10, 26);
 
+// ============ SILOS ALIMENT 12 T ROUSSEAU GATINE Ø2325 (NV1-G, NV1-D, NV2-G, NV2-D) ============
+// Confirmé le 30/11/2026 : les 4 silos de NV sont des Rousseau Gatine 12 T, Ø2325.
+// 12 t / 0,68 = 17,65 m3. Même diamètre que les GT 8 T, virole plus haute.
+//   hCone 2.014 m, hCyl 3.486 m, vTot 17,65 m3 = 12,0 t plein.
+//   dTop 0,51 m repris des GT 8 T (même Ø, même dôme ; calibré sur SG3-D).
+//   Distance silo vide théorique = 3,486 + 2,014 + 0,51 = 601 cm.
+//   >>> À vérifier silo vide : « Calculer dTop (silo vide) ».
+const GEO_12T  = geoSilo(2.325, 17.65, 0.51);
+
 // ============ DENSITÉS PAR TYPE DE PRODUIT (t/m3) ============
 // paille  : 0.625 recalé en août 2026 sur une livraison réelle (silo plein annoncé 12,1 T)
 // aliment : 0.680 = valeur provisoire pour du granulé canard.
@@ -428,10 +437,14 @@ const SILOS = [
     geo:{ ...GEO_GT8 } },
   { id:'NT2-D', nom:'NT2-D', site:'AFR 33 · NT',    couleur:'#3b82f6', type:'aliment', aModifier:true,
     geo:{ ...GEO_GT8 } },
-  { id:'NV1-G', nom:'NV1-G', site:'AFR 33 · NV',    couleur:'#0ea5e9', type:'aliment', aModifier:true },
-  { id:'NV1-D', nom:'NV1-D', site:'AFR 33 · NV',    couleur:'#0ea5e9', type:'aliment', aModifier:true },
-  { id:'NV2-G', nom:'NV2-G', site:'AFR 33 · NV',    couleur:'#0ea5e9', type:'aliment', aModifier:true },
-  { id:'NV2-D', nom:'NV2-D', site:'AFR 33 · NV',    couleur:'#0ea5e9', type:'aliment', aModifier:true },
+  { id:'NV1-G', nom:'NV1-G', site:'AFR 33 · NV',    couleur:'#0ea5e9', type:'aliment', aModifier:true,
+    geo:{ ...GEO_12T } },
+  { id:'NV1-D', nom:'NV1-D', site:'AFR 33 · NV',    couleur:'#0ea5e9', type:'aliment', aModifier:true,
+    geo:{ ...GEO_12T } },
+  { id:'NV2-G', nom:'NV2-G', site:'AFR 33 · NV',    couleur:'#0ea5e9', type:'aliment', aModifier:true,
+    geo:{ ...GEO_12T } },
+  { id:'NV2-D', nom:'NV2-D', site:'AFR 33 · NV',    couleur:'#0ea5e9', type:'aliment', aModifier:true,
+    geo:{ ...GEO_12T } },
   // SG1-G, SG2-G, SG2-D : Rousseau 15 T (GEO_GT15). SG3-G, SG3-D : Rousseau GT 8 T (GEO_GT8).
   // aModifier conservé : géométrie issue du catalogue, pas encore vérifiée silo vide.
   // Calibration sur place : silo vide -> bouton « Il est vide maintenant », puis corriger
