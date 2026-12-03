@@ -1,0 +1,503 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Semence — Analyse NT2 / SG</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<style>
+:root{--navy:#1a3a6b;--navy2:#254d8c;--bg:#f2f5fa;--card:#fff;--ink:#1c2533;--ink2:#566175;--mut:#8a94a6;--line:#e2e7ef;--nt:#2563c9;--sg:#d9770a;--ok:#0c8a0c;--ko:#d03b3b}
+*{box-sizing:border-box}
+body{margin:0;font-family:-apple-system,"Segoe UI",Roboto,Arial,sans-serif;background:var(--bg);color:var(--ink);font-size:15px;line-height:1.4}
+header{background:var(--navy);color:#fff;padding:14px 16px;position:sticky;top:0;z-index:20;display:flex;align-items:center;gap:12px;box-shadow:0 2px 8px rgba(0,0,0,.18)}
+header h1{font-size:18px;margin:0;flex:1;font-weight:700}
+header small{display:block;font-weight:400;font-size:12px;opacity:.75}
+header button{background:rgba(255,255,255,.14);color:#fff;border:1px solid rgba(255,255,255,.3);border-radius:8px;padding:8px 12px;font-size:13px;cursor:pointer}
+main{max-width:1180px;margin:0 auto;padding:14px 12px 60px}
+.card{background:var(--card);border-radius:14px;padding:14px;margin-bottom:14px;box-shadow:0 1px 3px rgba(20,40,80,.08)}
+.card h2{margin:0 0 10px;font-size:15px;color:var(--navy)}
+.card h2 span{font-weight:400;color:var(--mut);font-size:13px}
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.seg{display:inline-flex;background:#e9eef6;border-radius:10px;padding:3px;flex-wrap:wrap}
+.seg button{border:0;background:transparent;padding:8px 13px;border-radius:8px;font-size:14px;color:var(--ink2);cursor:pointer;font-weight:600}
+.seg button.on{background:var(--navy);color:#fff}
+.lbl{font-size:12px;color:var(--mut);text-transform:uppercase;letter-spacing:.04em;font-weight:700;min-width:58px}
+.nav{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.nav button,.btn{border:1px solid var(--line);background:#fff;border-radius:8px;padding:7px 12px;font-size:14px;cursor:pointer;color:var(--navy);font-weight:600}
+.nav .per{font-weight:700;color:var(--navy);min-width:210px;text-align:center}
+input[type=date],input[type=number],select{border:1px solid var(--line);border-radius:8px;padding:7px 8px;font-size:14px;background:#fff;color:var(--ink)}
+input[type=number]{width:70px}
+.tabs{display:flex;gap:6px;margin-bottom:14px;overflow-x:auto}
+.tabs button{border:0;background:#fff;padding:10px 16px;border-radius:10px;font-size:14px;font-weight:700;color:var(--ink2);cursor:pointer;white-space:nowrap;box-shadow:0 1px 3px rgba(20,40,80,.08)}
+.tabs button.on{background:var(--navy);color:#fff}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(165px,1fr));gap:10px;margin-bottom:14px}
+.kpi{background:#fff;border-radius:14px;padding:12px 14px;box-shadow:0 1px 3px rgba(20,40,80,.08)}
+.kpi .k{font-size:12px;color:var(--mut);font-weight:700;text-transform:uppercase;letter-spacing:.03em}
+.kpi .v{font-size:28px;font-weight:800;color:var(--navy);margin:2px 0}
+.kpi .s{font-size:12.5px;color:var(--ink2)}
+.dot{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:4px;vertical-align:baseline}
+.grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(330px,1fr));gap:14px}
+.chartbox{position:relative;height:270px}
+.tw{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:14px}
+th,td{padding:7px 9px;text-align:right;border-bottom:1px solid var(--line);white-space:nowrap}
+th:first-child,td:first-child{text-align:left}
+th{font-size:12px;color:var(--mut);text-transform:uppercase;letter-spacing:.03em;background:#f7f9fc;position:sticky;top:0}
+th[data-s]{cursor:pointer}
+tr.tot td{font-weight:800;background:#f7f9fc}
+tr.click{cursor:pointer}tr.click:hover td{background:#f0f5fd}
+.bar{display:inline-block;height:8px;border-radius:4px;vertical-align:middle;margin-right:6px;background:var(--navy2)}
+.hmw{overflow-x:auto;padding-bottom:6px}
+.hm{display:grid;gap:2px;width:max-content;font-size:10px;color:var(--mut)}
+.hm .h{display:flex;align-items:center;justify-content:center;height:14px}
+.hm .al{font-weight:800;color:var(--navy);font-size:13px;display:flex;align-items:center;justify-content:center;width:20px}
+.c{width:17px;height:22px;border-radius:3px;cursor:pointer;display:flex;align-items:center;justify-content:center;font-size:9px;font-weight:700}
+.c.f{background:repeating-linear-gradient(45deg,#e4e7ec,#e4e7ec 3px,#f4f5f7 3px,#f4f5f7 6px);cursor:default}
+.c.n{background:#eceff3}
+.c.v{background:#fff;border:1.5px dashed #9aa3b2;color:#6b7485}
+.c.sel{outline:2.5px solid #111;outline-offset:1px}
+.leg{display:flex;flex-wrap:wrap;gap:12px;align-items:center;font-size:12.5px;color:var(--ink2);margin-top:8px}
+.leg i{display:inline-block;width:14px;height:14px;border-radius:3px;vertical-align:-2px;margin-right:4px}
+.ramp{display:inline-block;width:120px;height:12px;border-radius:3px;vertical-align:-1px;margin:0 5px;background:linear-gradient(90deg,#e3ecf9,#12356f)}
+#tip{position:fixed;z-index:50;background:#16233a;color:#fff;padding:7px 10px;border-radius:8px;font-size:12.5px;pointer-events:none;display:none;max-width:240px;box-shadow:0 4px 14px rgba(0,0,0,.25)}
+.badge{display:inline-block;padding:2px 9px;border-radius:20px;font-size:12px;font-weight:700;background:#e9eef6;color:var(--navy);margin-left:6px}
+.cal{max-height:300px;overflow:auto;border:1px solid var(--line);border-radius:10px;padding:8px}
+.wk{display:grid;grid-template-columns:118px repeat(7,26px);gap:3px;align-items:center;font-size:12px;color:var(--ink2);margin-bottom:3px}
+.d{width:26px;height:24px;border-radius:5px;display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:800;background:#f1f3f6;color:#b3bac6}
+.d.ok{background:#dff3df;color:var(--ok)}.d.ko{background:#fbe3e3;color:var(--ko)}.d.x{background:transparent}
+.msg{padding:30px;text-align:center;color:var(--ink2)}
+.err{background:#fdecec;color:#8c1f1f;border-radius:10px;padding:12px}
+.note{font-size:12.5px;color:var(--mut);margin-top:8px}
+details summary{cursor:pointer;color:var(--navy);font-weight:700;font-size:13.5px;margin-top:10px}
+@media(max-width:560px){.kpi .v{font-size:24px}.nav .per{min-width:0;flex:1}}
+
+/* ---- thème modernisé ---- */
+body{background:linear-gradient(180deg,#e8f0fd 0,#f3f6fb 260px) fixed,#f3f6fb}
+header{background:linear-gradient(110deg,#142c54 0%,#1f4fa3 55%,#0e9aa7 100%);padding:16px 18px}
+header h1{font-size:20px;letter-spacing:-.01em}
+header button{border-radius:999px;padding:9px 16px;font-weight:700;backdrop-filter:blur(4px)}
+header button:hover{background:rgba(255,255,255,.26)}
+.card,.kpi{border-radius:18px;box-shadow:0 1px 2px rgba(20,40,80,.06),0 8px 24px -12px rgba(20,40,80,.18);border:1px solid #e6ecf5}
+.card h2{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.card h2::before{content:"";width:5px;height:18px;border-radius:3px;background:linear-gradient(180deg,#2563c9,#0e9aa7)}
+.seg{background:#e6edf8;border-radius:999px;padding:4px}
+.seg button{border-radius:999px;padding:8px 16px;transition:.15s}
+.seg button:hover{color:var(--navy)}
+.seg button.on{background:linear-gradient(120deg,#1a3a6b,#2563c9);color:#fff;box-shadow:0 3px 8px -2px rgba(37,99,201,.5)}
+#segSite button.on[data-v="NT"]{background:linear-gradient(120deg,#1d4fb0,#3b82f6)}
+#segSite button.on[data-v="SG"]{background:linear-gradient(120deg,#c2610a,#f59e0b);box-shadow:0 3px 8px -2px rgba(217,119,10,.5)}
+#segSite button.on[data-v="NT,SG"]{background:linear-gradient(120deg,#2563c9 0 48%,#e58a0c 52% 100%)}
+.nav button,.btn{border-radius:999px;transition:.15s}
+.nav button:hover,.btn:hover{background:#eef4ff;border-color:#b9cdf0}
+.tabs button{border-radius:999px;padding:11px 18px;border:1px solid #e6ecf5;transition:.15s}
+.tabs button.on{background:linear-gradient(120deg,#1a3a6b,#2563c9);color:#fff;border-color:transparent;box-shadow:0 4px 12px -3px rgba(37,99,201,.55)}
+.kpi{position:relative;overflow:hidden;padding:14px 16px;background:linear-gradient(160deg,color-mix(in srgb,var(--c) 9%,#fff),#fff 60%)}
+.kpi::before{content:"";position:absolute;left:0;top:0;bottom:0;width:5px;background:var(--c)}
+.kpi .v{color:var(--c);letter-spacing:-.02em}
+.kpi .ico{position:absolute;right:12px;top:10px;width:36px;height:36px;border-radius:12px;display:flex;align-items:center;justify-content:center;font-size:18px;background:color-mix(in srgb,var(--c) 16%,#fff)}
+.pill{display:inline-block;padding:2px 10px;border-radius:999px;font-weight:800;font-size:13px}
+th{background:#eef3fb;color:#5a6b85}
+th:first-child{border-radius:10px 0 0 10px}th:last-child{border-radius:0 10px 10px 0}
+tbody tr:nth-child(even) td{background:#fafcff}
+tr.tot td{background:#eef3fb}
+.bar{height:9px;border-radius:5px}
+.c{border-radius:4px;transition:transform .08s}
+.c:not(.f):hover{transform:scale(1.25);box-shadow:0 2px 6px rgba(0,0,0,.3);position:relative;z-index:2}
+.ramp{background:linear-gradient(90deg,hsl(0,72%,46%),hsl(65,72%,52%),hsl(130,72%,46%))}
+.d.ok{background:#d3f2d8}.d.ko{background:#fddcdc}
+.badge{background:#fff3d6;color:#9a5b00}
+.dist{display:grid;grid-template-columns:70px 1fr;gap:10px;align-items:center;margin-bottom:8px}
+.dbar{display:flex;height:30px;border-radius:9px;overflow:hidden;gap:2px;background:#eef3fb}
+.dbar div{display:flex;align-items:center;justify-content:center;color:#fff;font-weight:800;font-size:13px;text-shadow:0 1px 2px rgba(0,0,0,.45);min-width:3px}
+</style>
+</head>
+<body>
+<header>
+  <h1>🦆 Semence — Analyse<small id="maj">Chargement…</small></h1>
+  <button id="reload">⟳ Actualiser</button>
+</header>
+<main>
+  <div class="card">
+    <div class="row" style="margin-bottom:10px"><span class="lbl">Site</span>
+      <div class="seg" id="segSite"><button data-v="NT">NT2</button><button data-v="SG">SG</button><button data-v="NT,SG">Les deux</button></div>
+    </div>
+    <div class="row" style="margin-bottom:10px"><span class="lbl">Période</span>
+      <div class="seg" id="segMode"><button data-v="day">Jour</button><button data-v="week">Semaine</button><button data-v="month">Mois</button><button data-v="year">Année</button><button data-v="all">Tout</button><button data-v="custom">Dates</button></div>
+    </div>
+    <div class="nav">
+      <button id="prev" aria-label="Période précédente">‹</button>
+      <span class="per" id="perLabel"></span>
+      <button id="next" aria-label="Période suivante">›</button>
+      <button id="today">Aujourd'hui</button>
+      <span style="flex:1"></span>
+      <label>du <input type="date" id="dFrom"></label>
+      <label>au <input type="date" id="dTo"></label>
+    </div>
+  </div>
+  <div class="tabs" id="tabs"><button data-v="vue">📊 Vue d'ensemble</button><button data-v="allees">🛤️ Allées</button><button data-v="cages">🔲 Cages</button><button data-v="ops">👤 Préleveurs</button></div>
+  <div id="content"><div class="card msg">Chargement des données…</div></div>
+</main>
+<div id="tip"></div>
+<script>
+'use strict';
+const DB='https://afr-nt2-default-rtdb.europe-west1.firebasedatabase.app/';
+const SITES={
+  NT:{label:'NT2',color:'#2563c9',nb:81,fem:new Set([1,22,39,56,73]),p:{sem:'semence',tub:'tubes',op:'operateurs',vid:'cagesVides',det:'tubesDetail'}},
+  SG:{label:'SG',color:'#d9770a',nb:72,fem:new Set([1,20,39,58]),p:{sem:'semenceSG',tub:'tubesSG',op:'operateursSG',vid:'cagesVidesSG',det:'tubesDetailSG'}}
+};
+const ALLEES='ABCDEFGHIJKL'.split('');
+const D={};
+const charts={};
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+
+/* ---------- dates ---------- */
+const iso=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+const pd=s=>new Date(s+'T12:00:00');
+const add=(s,n)=>{const d=pd(s);d.setDate(d.getDate()+n);return iso(d);};
+const monday=s=>{const d=pd(s);return add(s,-((d.getDay()||7)-1));};
+function weekKey(s){const d=pd(s),day=d.getDay()||7,thu=new Date(d);thu.setDate(d.getDate()+4-day);const y0=new Date(thu.getFullYear(),0,1,12);const w=Math.ceil(((thu-y0)/864e5+1)/7);return thu.getFullYear()+'-S'+String(w).padStart(2,'0');}
+const fr=(s,o)=>pd(s).toLocaleDateString('fr-FR',o||{day:'numeric',month:'short',year:'numeric'});
+const frS=s=>pd(s).toLocaleDateString('fr-FR',{day:'2-digit',month:'2-digit'});
+
+/* ---------- état ---------- */
+const S={sites:['NT','SG'],mode:'week',anchor:iso(new Date()),from:'',to:'',tab:'vue',gran:'auto',cage:null,profAll:true,seuil:100,minT:5,sort:'taux',dir:1,opSort:'tent',showAll:false,zOff:{NT:[],SG:[]}};
+try{const s=JSON.parse(localStorage.getItem('semAnalyse')||'null');if(s){['sites','mode','tab','gran'].forEach(k=>{if(s[k])S[k]=s[k];});if(S.mode==='custom')S.mode='week';if(s.zOff)for(const k of ['NT','SG'])if(Array.isArray(s.zOff[k]))S.zOff[k]=s.zOff[k];}}catch(e){}
+const save=()=>{try{localStorage.setItem('semAnalyse',JSON.stringify({sites:S.sites,mode:S.mode,tab:S.tab,gran:S.gran,zOff:S.zOff}));}catch(e){}};
+
+function bounds(){let a='9999',b='0000';for(const k of S.sites){const ds=D[k].dates;if(ds.length){if(ds[0]<a)a=ds[0];if(ds[ds.length-1]>b)b=ds[ds.length-1];}}if(a>b){a=b=iso(new Date());}return[a,b];}
+function range(){
+  const a=S.anchor,d=pd(a);
+  if(S.mode==='day')return[a,a];
+  if(S.mode==='week'){const m=monday(a);return[m,add(m,6)];}
+  if(S.mode==='month')return[iso(new Date(d.getFullYear(),d.getMonth(),1,12)),iso(new Date(d.getFullYear(),d.getMonth()+1,0,12))];
+  if(S.mode==='year')return[d.getFullYear()+'-01-01',d.getFullYear()+'-12-31'];
+  if(S.mode==='all')return bounds();
+  return[S.from||a,S.to||a];
+}
+function perLabel(){
+  const[f,t]=range(),d=pd(S.anchor);
+  if(S.mode==='day')return fr(f,{weekday:'long',day:'numeric',month:'long',year:'numeric'});
+  if(S.mode==='week')return 'Semaine '+weekKey(f).slice(6)+' · '+fr(f,{day:'numeric',month:'short'})+' – '+fr(t);
+  if(S.mode==='month')return d.toLocaleDateString('fr-FR',{month:'long',year:'numeric'});
+  if(S.mode==='year')return 'Année '+d.getFullYear();
+  if(S.mode==='all')return 'Tout l\'historique · '+fr(f)+' – '+fr(t);
+  return fr(f)+' – '+fr(t);
+}
+function shift(n){
+  const d=pd(S.anchor);
+  if(S.mode==='day')S.anchor=add(S.anchor,n);
+  else if(S.mode==='week')S.anchor=add(S.anchor,7*n);
+  else if(S.mode==='month'){d.setDate(1);d.setMonth(d.getMonth()+n);S.anchor=iso(d);}
+  else if(S.mode==='year'){d.setDate(1);d.setFullYear(d.getFullYear()+n);S.anchor=iso(d);}
+  else if(S.mode==='custom'){const[f,t]=range();const len=Math.round((pd(t)-pd(f))/864e5)+1;S.from=add(f,n*len);S.to=add(t,n*len);}
+  render();
+}
+
+/* ---------- données ---------- */
+async function getJ(p){const r=await fetch(DB+p+'.json',{cache:'no-store'});if(!r.ok)throw new Error(p+' : HTTP '+r.status);return (await r.json())||{};}
+async function load(){
+  $('maj').textContent='Chargement…';
+  try{
+    await Promise.all(Object.keys(SITES).map(async k=>{
+      const p=SITES[k].p;const[sem,tub,op,vid,det]=await Promise.all([getJ(p.sem),getJ(p.tub),getJ(p.op),getJ(p.vid),getJ(p.det).catch(()=>({}))]);
+      const dates=[...new Set([...Object.keys(sem),...Object.keys(tub)])].filter(x=>/^\d{4}-\d\d-\d\d$/.test(x)).sort();
+      const vides={};for(const a of ALLEES){const l=vid[a]&&vid[a].list;vides[a]=new Set(Array.isArray(l)?l:(l?Object.values(l):[]));}
+      D[k]={sem,tub,op,vides,det,dates,dom:{}};
+    }));
+    $('maj').textContent='Données à jour · '+new Date().toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit'});
+    render();
+  }catch(e){
+    $('maj').textContent='Erreur de chargement';
+    $('content').innerHTML='<div class="card"><div class="err">Impossible de lire Firebase : '+esc(e.message)+'<br>Vérifier la connexion puis « Actualiser ».</div></div>';
+  }
+}
+const num=v=>{const x=parseFloat(String(v).replace(',','.'));return isFinite(x)?x:0;};
+const names=s=>String(s).split(/\s*(?:&|\+|\/| et )\s*/i).map(x=>x.trim()).filter(Boolean).map(x=>x.charAt(0).toUpperCase()+x.slice(1).toLowerCase());
+const actifs=(k,a)=>{const c=SITES[k];let n=c.nb-c.fem.size;D[k].vides[a].forEach(i=>{if(i>=1&&i<=c.nb&&!c.fem.has(i))n--;});return n;};
+/* Détail choisi, sauf s'il ne donnerait qu'un seul point sur la période (ex. « Semaine » sur une période d'une semaine) : on repasse alors au détail automatique. */
+const granOf=(f,t)=>{const n=(pd(t)-pd(f))/864e5,auto=n<=31?'day':n<=200?'week':'month';if(S.gran==='auto'||(S.gran==='week'&&n<7)||(S.gran==='month'&&n<31))return auto;return S.gran;};
+const bkey=(date,g)=>g==='day'?date:g==='week'?weekKey(date):date.slice(0,7);
+const blabel=(k,g)=>g==='day'?frS(k):g==='week'?k.slice(5)+' '+k.slice(2,4):new Date(k+'-15T12:00:00').toLocaleDateString('fr-FR',{month:'short',year:'2-digit'});
+const Z=()=>({don:0,non:0,tub:0,actifs:0,days:0,ml:0,donT:0,donM:0,sansDil:0});
+/* ml de semence d'une allée-jour = tubes × (12 − diluant réel saisi dans l'app Semence pour ce jour et cette allée).
+   Sans diluant saisi (saisies antérieures à la fenêtre des tubes dessinés) : null, la semence n'est pas calculée. */
+function semMl(k,date,a,t){const x=((D[k].det||{})[date]||{})[a],dil=x?parseFloat(x.dilMl):NaN;return isFinite(dil)&&dil>=0&&dil<12?t*(12-dil):null;}
+/* Le préleveur n'est enregistré que sur les cages « donné » : on attribue donc toute l'allée du jour
+   (donnés + non donnés) au préleveur majoritaire de l'allée, comme dans l'export Excel de l'app Semence. */
+function domOp(k,date,a){
+  const d=D[k],key=date+a;if(key in d.dom)return d.dom[key];
+  const ops=(d.op[date]||{})[a],cnt={};let best='',n=0;
+  if(ops)Object.values(ops).forEach(x=>{if(x){const v=String(x).trim();cnt[v]=(cnt[v]||0)+1;if(cnt[v]>n){n=cnt[v];best=v;}}});
+  return d.dom[key]=best;
+}
+
+function compute(k,from,to,g){
+  const c=SITES[k],d=D[k],o=Object.assign(Z(),{al:{},cage:{},bk:{},op:{},sansOp:0,alBk:{},alBkD:{},jr:{}});
+  for(const date of d.dates){
+    if(date<from||date>to)continue;
+    const day=d.sem[date]||{},tbJ=d.tub[date]||{},key=bkey(date,g),B=o.bk[key]||(o.bk[key]=Z());let anyDay=false;
+    for(const a of ALLEES){
+      const arr=day[a];if(!arr)continue;
+      let any=false,dDon=0,dNon=0;const A=o.al[a]||(o.al[a]=Z());
+      for(let i=1;i<=c.nb;i++){
+        if(c.fem.has(i))continue;const v=arr[i];if(v!==1&&v!==2&&v!==3)continue;
+        any=true;const ok=v!==3,C=o.cage[a+i]||(o.cage[a+i]={don:0,non:0,last:''});
+        if(ok){o.don++;A.don++;B.don++;C.don++;dDon++;if(date>C.last)C.last=date;}else{o.non++;A.non++;B.non++;C.non++;dNon++;}
+      }
+      if(any){const dom=domOp(k,date,a);if(dom)for(const n of names(dom)){const O=o.op[n]||(o.op[n]={don:0,non:0,al:0,days:new Set()});O.don+=dDon;O.non+=dNon;O.al++;O.days.add(date);}else{o.sansOp+=dDon+dNon;}
+        const tJ=num(tbJ[a]);if(tJ>0){o.donT+=dDon;A.donT+=dDon;B.donT+=dDon;if(semMl(k,date,a,tJ)!=null){o.donM+=dDon;A.donM+=dDon;B.donM+=dDon;const Y=o.alBkD[a]||(o.alBkD[a]={});Y[key]=(Y[key]||0)+dDon;}}
+        A.days++;anyDay=true;}
+    }
+    if(anyDay){o.days++;B.days++;for(const a of ALLEES){const n=actifs(k,a);o.actifs+=n;B.actifs+=n;(o.al[a]||(o.al[a]=Z())).actifs+=n;}}
+    const tb=d.tub[date];if(tb)for(const a of ALLEES){const t=num(tb[a]);if(!t)continue;const ml=semMl(k,date,a,t),A=o.al[a]||(o.al[a]=Z());o.tub+=t;B.tub+=t;A.tub+=t;if(ml==null){o.sansDil++;A.sansDil++;continue;}o.ml+=ml;B.ml+=ml;A.ml+=ml;const X=o.alBk[a]||(o.alBk[a]={});X[key]=(X[key]||0)+ml;}
+  }
+  return o;
+}
+const pct=(a,b)=>b>0?Math.round(a/b*1000)/10:null;
+const P=x=>x==null?'—':String(x).replace('.',',')+' %';
+const pill=x=>x==null?'—':'<span class="pill" style="background:hsl('+Math.round(x*1.3)+',85%,91%);color:hsl('+Math.round(x*1.3)+',80%,26%)">'+P(x)+'</span>';
+const N=(x,d)=>x.toLocaleString('fr-FR',{maximumFractionDigits:d==null?0:d});
+const tx=o=>pct(o.don,o.don+o.non);
+const ut=o=>{const p=pct(o.don+o.non,o.actifs);return p==null?null:Math.min(100,p);};
+
+/* ---------- rendu ---------- */
+function setSeg(id,val){document.querySelectorAll('#'+id+' button').forEach(b=>b.classList.toggle('on',b.dataset.v===val));}
+function killCharts(){for(const k in charts){charts[k].destroy();delete charts[k];}}
+function render(){
+  if(!D.NT||!D.SG)return;
+  save();killCharts();
+  setSeg('segSite',S.sites.join(','));setSeg('segMode',S.mode);setSeg('tabs',S.tab);
+  const[f,t]=range();$('perLabel').textContent=perLabel();$('dFrom').value=f;$('dTo').value=t;
+  $('prev').disabled=$('next').disabled=S.mode==='all';
+  const g=granOf(f,t),R={};S.sites.forEach(k=>R[k]=compute(k,f,t,g));
+  const el=$('content');
+  if(S.tab==='vue')vue(el,R,g);else if(S.tab==='allees')allees(el,R,g);else if(S.tab==='cages')cages(el,R,f,t);else opsTab(el,R);
+}
+const sub=(R,fn)=>S.sites.length<2?'':S.sites.map(k=>'<span class="dot" style="background:'+SITES[k].color+'"></span>'+SITES[k].label+' '+fn(R[k])).join(' &nbsp; ');
+const sum=(R,key)=>S.sites.reduce((s,k)=>s+R[k][key],0);
+const tile=(k,v,s,col,ico)=>'<div class="kpi" style="--c:'+(col||'#1a3a6b')+'">'+(ico?'<div class="ico">'+ico+'</div>':'')+'<div class="k">'+k+'</div><div class="v">'+v+'</div><div class="s">'+(s||'&nbsp;')+'</div></div>';
+
+function vue(el,R,g){
+  const T={don:sum(R,'don'),non:sum(R,'non'),tub:sum(R,'tub'),actifs:sum(R,'actifs')};
+  const days=Math.max(...S.sites.map(k=>R[k].days));
+  if(T.don+T.non===0&&T.tub===0){el.innerHTML='<div class="card msg">Aucune donnée sur cette période.</div>';return;}
+  let h='<div class="kpis">'
+    +tile('Taux de don',P(tx(T)),sub(R,o=>P(tx(o))),'#0f9d58','💧')
+    +tile('Mâles donnés',N(T.don),'sur '+N(T.don+T.non)+' prélèvements tentés','#2563c9','🦆')
+    +tile('Taux d\'utilisation',P(ut(T)),sub(R,o=>P(ut(o))),'#7c3aed','📈')
+    +tile('Tubes récoltés',N(T.tub,1),sub(R,o=>N(o.tub,1)),'#d9770a','🧪')
+    +tile('Jours de récolte',N(days),sub(R,o=>N(o.days)+' j'),'#0891b2','📅')
+    +'</div>';
+  const keys=[...new Set(S.sites.flatMap(k=>Object.keys(R[k].bk)))].sort();
+  const gl={day:'par jour',week:'par semaine',month:'par mois'}[g];
+  h+='<div class="card"><div class="row"><span class="lbl">Détail</span><div class="seg" id="segGran"><button data-v="auto">Auto</button><button data-v="day">Jour</button><button data-v="week">Semaine</button><button data-v="month">Mois</button></div></div></div>';
+  h+='<div class="grid2"><div class="card"><h2>Taux de don <span>'+gl+' (%)</span></h2><div class="chartbox"><canvas id="cTaux"></canvas></div></div>'
+    +'<div class="card"><h2>Tubes récoltés <span>'+gl+'</span></h2><div class="chartbox"><canvas id="cTub"></canvas></div></div>'
+    +'<div class="card"><h2>Semence par mâle donneur <span>'+gl+' (ml / mâle)</span></h2><div class="chartbox"><canvas id="cSem"></canvas></div></div>'
+    +'<div class="card"><h2>Taux d\'utilisation <span>'+gl+' (%)</span></h2><div class="chartbox"><canvas id="cUt"></canvas></div></div>'
+    +'<div class="card"><h2>Mâles donnés / non donnés <span>'+gl+'</span></h2><div class="chartbox"><canvas id="cVol"></canvas></div></div></div>';
+  h+='<div class="card"><details><summary>Voir le tableau des données</summary><div class="tw"><table id="tBk"><thead><tr><th>Période</th>'
+    +S.sites.map(k=>'<th>'+SITES[k].label+' donnés</th><th>'+SITES[k].label+' non donnés</th><th>'+SITES[k].label+' taux</th><th>'+SITES[k].label+' tubes</th>').join('')+'</tr></thead><tbody>'
+    +keys.map(x=>'<tr><td>'+blabel(x,g)+'</td>'+S.sites.map(k=>{const b=R[k].bk[x]||Z();return '<td>'+b.don+'</td><td>'+b.non+'</td><td>'+P(tx(b))+'</td><td>'+N(b.tub,1)+'</td>';}).join('')+'</tr>').join('')
+    +'</tbody></table></div><p><button class="btn" onclick="csv(\'tBk\',\'semence_periodes\')">⬇ Export CSV</button></p></details></div>';
+  el.innerHTML=h;setSeg('segGran',S.gran);
+  $('segGran').onclick=e=>{const b=e.target.closest('button');if(b){S.gran=b.dataset.v;render();}};
+  const labels=keys.map(x=>blabel(x,g));
+  const ser=fn=>S.sites.map(k=>({label:SITES[k].label,data:keys.map(x=>R[k].bk[x]?fn(R[k].bk[x]):null),borderColor:SITES[k].color,backgroundColor:SITES[k].color,pointBackgroundColor:SITES[k].color,borderWidth:2.5,pointRadius:keys.length>60?0:3,pointHoverRadius:5,tension:.25,spanGaps:true,borderRadius:4,maxBarThickness:26}));
+  const area=a=>a.map(x=>Object.assign(x,{fill:true,backgroundColor:x.borderColor+'1f'}));
+  mk('cTaux','line',labels,area(ser(tx)),true);
+  mk('cTub','bar',labels,ser(b=>b.tub?Math.round(b.tub*10)/10:null),false);
+  mk('cSem','line',labels,area(ser(b=>b.ml&&b.donM?Math.round(b.ml/b.donM*100)/100:null)),false);
+  mk('cUt','line',labels,area(ser(ut)),true);
+  const multi=S.sites.length>1;
+  const vol=S.sites.flatMap(k=>[
+    {label:(multi?SITES[k].label+' · ':'')+'donnés',stack:k,data:keys.map(x=>(R[k].bk[x]||Z()).don),backgroundColor:SITES[k].color,borderColor:'#fff',borderWidth:1,borderRadius:3,maxBarThickness:26},
+    {label:(multi?SITES[k].label+' · ':'')+'non donnés',stack:k,data:keys.map(x=>(R[k].bk[x]||Z()).non),backgroundColor:SITES[k].color+'55',borderColor:'#fff',borderWidth:1,borderRadius:3,maxBarThickness:26}]);
+  mk('cVol','bar',labels,vol,false,true);
+}
+function mk(id,type,labels,datasets,isPct,stacked){
+  const many=datasets.length>1;
+  charts[id]=new Chart($(id),{type,data:{labels,datasets},options:{responsive:true,maintainAspectRatio:false,interaction:{mode:'index',intersect:false},
+    plugins:{legend:{display:many,position:'bottom',labels:{boxWidth:12,boxHeight:12,color:'#566175'}},
+      tooltip:{callbacks:{label:c=>c.dataset.label+' : '+(c.parsed.y==null?'—':String(c.parsed.y).replace('.',',')+(isPct?' %':''))}}},
+    scales:{x:{stacked:!!stacked,grid:{display:false},ticks:{color:'#8a94a6',maxRotation:0,autoSkipPadding:10}},
+      y:{stacked:!!stacked,beginAtZero:true,max:isPct?100:undefined,grid:{color:'#eef1f6'},border:{display:false},ticks:{color:'#8a94a6',callback:v=>isPct?v+' %':v}}}}});
+}
+
+const mt=o=>'<td>'+(o.tub>0&&o.donT?N(o.donT/o.tub,1):'—')+'</td><td>'+(o.donM&&o.ml>0?N(o.ml/o.donM,2)+' ml':'—')+'</td>';
+const COL_AL=['#2563c9','#d9770a','#0f9d58','#d03b3b','#7c3aed','#0891b2','#c026a8','#84710a','#111827','#f472b6','#65a30d','#8a94a6'];
+function allees(el,R,g){
+  let h='<div class="card"><div class="row"><span class="lbl">Courbes</span><div class="seg" id="segGran"><button data-v="auto">Auto</button><button data-v="day">Jour</button><button data-v="week">Semaine</button><button data-v="month">Mois</button></div></div></div>';
+  for(const k of S.sites){
+    const o=R[k],max=Math.max(1,...ALLEES.map(a=>o.al[a]?tx(o.al[a])||0:0));
+    h+='<div class="card"><h2><span class="dot" style="background:'+SITES[k].color+'"></span>'+SITES[k].label+' — par allée</h2><div class="tw"><table id="tAl'+k+'"><thead><tr><th>Allée</th><th>Jours</th><th>✓ Donnés</th><th>✗ Non donnés</th><th>Taux de don</th><th>Utilisation</th><th>Tubes</th><th>Tubes / jour</th><th>Mâles / tube</th><th>Semence / mâle</th></tr></thead><tbody>';
+    let n=0;
+    for(const a of ALLEES){const A=o.al[a]||Z();if(A.don+A.non>0||A.tub)n++;const t=tx(A);
+      h+='<tr><td><b>'+a+'</b></td><td>'+A.days+'</td><td>'+N(A.don)+'</td><td>'+N(A.non)+'</td><td><span class="bar" style="width:'+Math.round((t||0)/max*70)+'px;background:'+SITES[k].color+'"></span>'+pill(t)+'</td><td>'+P(ut(A))+'</td><td>'+N(A.tub,1)+'</td><td>'+(A.days?N(A.tub/A.days,2):'—')+'</td>'+mt(A)+'</tr>';}
+    h+='<tr class="tot"><td>Total</td><td>'+o.days+'</td><td>'+N(o.don)+'</td><td>'+N(o.non)+'</td><td>'+pill(tx(o))+'</td><td>'+P(ut(o))+'</td><td>'+N(o.tub,1)+'</td><td>'+(o.days?N(o.tub/o.days,2):'—')+'</td>'+mt(o)+'</tr>';
+    h+='</tbody></table></div><p><button class="btn" onclick="csv(\'tAl'+k+'\',\'semence_allees_'+k+'\')">⬇ Export CSV</button></p>'
+      +(n?'<h2 style="margin-top:14px">Semence par mâle donneur, par allée <span>'+{day:'par jour',week:'par semaine',month:'par mois'}[g]+' (ml / mâle) · toucher une allée dans la légende pour la masquer</span></h2><div class="chartbox" style="height:330px"><canvas id="cAl'+k+'"></canvas></div>':'')+'</div>';
+  }
+  h+='<div class="card note" style="margin-top:0">Taux de don = donnés ÷ prélèvements tentés. Utilisation = mâles prélevés ÷ mâles présents (cages vides actuelles déduites) ; chaque jour de récolte du site, toutes les allées de A à L sont comptées, y compris celles qui n\'ont pas été prélevées.<br>Mâles / tube = mâles donneurs ÷ tubes de l\'allée. Semence / mâle = ml de semence récoltés ÷ mâles donneurs, avec ml de semence = tubes × (12 − diluant réel saisi dans l\'app Semence pour ce jour et cette allée). Ces deux ratios ne comptent que les jours où les tubes de l\'allée ont été saisis ; sans diluant enregistré (saisies d\'avant le 23/11/2026), la semence par mâle n\'est pas calculée.</div>';
+  el.innerHTML=h;
+  setSeg('segGran',S.gran);
+  $('segGran').onclick=e=>{const b=e.target.closest('button');if(b){S.gran=b.dataset.v;render();}};
+  for(const k of S.sites){
+    if(!$('cAl'+k))continue;
+    const o=R[k],keys=[...new Set(ALLEES.flatMap(a=>Object.keys(o.alBk[a]||{})))].sort();
+    const ds=ALLEES.filter(a=>o.alBk[a]).map(a=>{const c=COL_AL[ALLEES.indexOf(a)];return{label:'Allée '+a,data:keys.map(x=>{const m=o.alBk[a][x],n=(o.alBkD[a]||{})[x];return m&&n?Math.round(m/n*100)/100:null;}),borderColor:c,backgroundColor:c,pointBackgroundColor:c,borderWidth:2,pointRadius:keys.length>40?0:3,pointHoverRadius:5,tension:.25,spanGaps:true};});
+    mk('cAl'+k,'line',keys.map(x=>blabel(x,g)),ds,false);
+  }
+}
+
+/* Zones = groupes de cages mâles séparés par les cages femelles */
+function zonesOf(k){const c=SITES[k],z=[];let d=0;for(let i=1;i<=c.nb+1;i++){if(i>c.nb||c.fem.has(i)){if(d)z.push([d,i-1]);d=0;}else if(!d)d=i;}return z;}
+function zonesHtml(k,o){
+  const off=S.zOff[k],zs=zonesOf(k),agg=a=>zs.map(([d,f])=>{let don=0,non=0;for(const al of (a?[a]:ALLEES.filter(x=>!off.includes(x))))for(let i=d;i<=f;i++){const C=o.cage[al+i];if(C){don+=C.don;non+=C.non;}}return{don,non};});
+  const cell=x=>'<td title="'+x.don+' donnés / '+(x.don+x.non)+' prélèvements">'+pill(tx(x))+'</td>',T=agg();
+  const avec=ALLEES.filter(a=>agg(a).some(x=>x.don+x.non));
+  if(!avec.length)return '';
+  let h='<h2 style="margin-top:16px">Taux de don par zone <span>· zones séparées par les cages femelles</span></h2>'
+    +'<div class="row" style="margin-bottom:10px"><span class="lbl">Allées</span>'+avec.map(a=>'<label style="cursor:pointer;padding:4px 9px;border:1px solid var(--line);border-radius:999px;background:#fff"><input type="checkbox" class="zchk" data-k="'+k+'" data-a="'+a+'"'+(off.includes(a)?'':' checked')+'> <b>'+a+'</b></label>').join('')
+    +'<button class="btn zall" data-k="'+k+'">Tout cocher</button></div><div class="tw"><table id="tZ'+k+'"><thead><tr><th>Allée</th>'+zs.map((z,n)=>'<th>Zone '+(n+1)+'<br><span style="font-weight:400;text-transform:none">cages '+z[0]+' à '+z[1]+'</span></th>').join('')+'</tr></thead><tbody>';
+  const nb=avec.filter(a=>!off.includes(a)).length;
+  h+='<tr class="tot"><td>'+(nb===avec.length?'Toutes allées':nb+' allée'+(nb>1?'s':'')+' cochée'+(nb>1?'s':''))+'</td>'+T.map(cell).join('')+'</tr>';
+  for(const a of avec)h+='<tr'+(off.includes(a)?' style="opacity:.4"':'')+'><td><b>'+a+'</b></td>'+agg(a).map(cell).join('')+'</tr>';
+  return h+'</tbody></table></div><p><button class="btn" onclick="csv(\'tZ'+k+'\',\'semence_zones_'+k+'\')">⬇ Export CSV</button></p>';
+}
+const heat=p=>'hsl('+Math.round(p*1.3)+',72%,'+Math.round(52-Math.abs(p-50)*.12)+'%)';
+function cages(el,R,f,t){
+  let h='<div id="prof"></div>';
+  for(const k of S.sites){
+    const c=SITES[k],o=R[k];
+    h+='<div class="card"><h2><span class="dot" style="background:'+c.color+'"></span>'+c.label+' — taux de don par cage <span>· toucher une cage pour son profil</span></h2><div class="hmw"><div class="hm" data-site="'+k+'" style="grid-template-columns:20px repeat('+c.nb+',17px)"><div></div>';
+    for(let i=1;i<=c.nb;i++)h+='<div class="h">'+(i%5===0||i===1?i:'')+'</div>';
+    for(const a of ALLEES){
+      h+='<div class="al">'+a+'</div>';
+      for(let i=1;i<=c.nb;i++){
+        if(c.fem.has(i)){h+='<div class="c f" data-t="Cage '+a+i+' — femelle"></div>';continue;}
+        const C=o.cage[a+i],vide=D[k].vides[a].has(i),sel=S.cage&&S.cage.k===k&&S.cage.a===a&&S.cage.i===i?' sel':'';
+        if(!C){h+='<div class="c '+(vide?'v':'n')+sel+'" data-a="'+a+'" data-i="'+i+'" data-t="'+c.label+' '+a+i+(vide?' — cage vide':' — aucun prélèvement sur la période')+'">'+(vide?'V':'')+'</div>';continue;}
+        const n=C.don+C.non,p=Math.round(C.don/n*100);
+        h+='<div class="c'+sel+'" style="background:'+heat(p)+'" data-a="'+a+'" data-i="'+i+'" data-t="'+c.label+' '+a+i+' — '+p+' % ('+C.don+' / '+n+')'+(vide?' · vide actuellement':'')+'"></div>';
+      }
+    }
+    h+='</div></div><div class="leg"><span>Taux de don : 0 %<span class="ramp"></span>100 %</span><span><i style="background:#eceff3"></i>Pas de prélèvement</span><span><i style="border:1.5px dashed #9aa3b2;background:#fff"></i>Cage vide</span><span><i style="background:repeating-linear-gradient(45deg,#e4e7ec,#e4e7ec 3px,#f4f5f7 3px,#f4f5f7 6px)"></i>Femelle</span></div>'+zonesHtml(k,o)+'</div>';
+  }
+  // classement
+  let rows=[];
+  for(const k of S.sites)for(const id in R[k].cage){const C=R[k].cage[id],n=C.don+C.non;rows.push({k,a:id[0],i:+id.slice(1),tent:n,don:C.don,taux:C.don/n*100,last:C.last});}
+  const tot=rows.length,allRows=rows;
+  rows=rows.filter(r=>r.tent>=S.minT&&r.taux<=S.seuil);
+  const key=S.sort;rows.sort((x,y)=>(key==='cage'?(x.k+x.a).localeCompare(y.k+y.a)||x.i-y.i:key==='last'?x.last.localeCompare(y.last):x[key]-y[key])*S.dir||x.taux-y.taux);
+  const shown=S.showAll?rows:rows.slice(0,60);
+  const ar=s=>S.sort===s?(S.dir>0?' ▲':' ▼'):'';
+  h+='<div class="card"><h2>Classement des mâles <span>· '+rows.length+' sur '+tot+' cages prélevées</span></h2><div class="row" style="margin-bottom:10px"><label>Taux de don ≤ <input type="number" id="fSeuil" min="0" max="100" value="'+S.seuil+'"> %</label><label>Tentatives ≥ <input type="number" id="fMin" min="1" value="'+S.minT+'"></label><button class="btn" onclick="csv(\'tCg\',\'semence_cages\')">⬇ Export CSV</button></div>'
+    +'<div class="tw" style="max-height:480px;overflow:auto"><table id="tCg"><thead><tr><th data-s="cage">Cage'+ar('cage')+'</th><th data-s="tent">Tentatives'+ar('tent')+'</th><th data-s="don">Donnés'+ar('don')+'</th><th data-s="taux">Taux de don'+ar('taux')+'</th><th data-s="last">Dernier don'+ar('last')+'</th></tr></thead><tbody>'
+    +shown.map(r=>'<tr class="click" data-k="'+r.k+'" data-a="'+r.a+'" data-i="'+r.i+'"><td><span class="dot" style="background:'+SITES[r.k].color+'"></span><b>'+SITES[r.k].label+' '+r.a+r.i+'</b></td><td>'+r.tent+'</td><td>'+r.don+'</td><td><span class="bar" style="width:'+Math.round(r.taux*.6)+'px;background:'+heat(r.taux)+'"></span>'+pill(Math.round(r.taux*10)/10)+'</td><td>'+(r.last?fr(r.last):'—')+'</td></tr>').join('')
+    +'</tbody></table></div>'+(rows.length>shown.length?'<p><button class="btn" id="more">Afficher les '+rows.length+' cages</button></p>':'')+'</div>';
+  // répartition des mâles par tranche de taux de don
+  const CL=[['0 % – 25 %',12],['26 % – 50 %',38],['51 % – 75 %',63],['76 % – 100 %',88]];
+  const cls=r=>{const p=Math.round(r.taux);return p<=25?0:p<=50?1:p<=75?2:3;};
+  const grp=S.sites.map(k=>({lab:SITES[k].label,col:SITES[k].color,n:[0,0,0,0],t:0}));
+  if(S.sites.length>1)grp.push({lab:'Total',col:'#1a3a6b',n:[0,0,0,0],t:0});
+  allRows.forEach(r=>{const c=cls(r),g=grp[S.sites.indexOf(r.k)];g.n[c]++;g.t++;if(S.sites.length>1){const T=grp[grp.length-1];T.n[c]++;T.t++;}});
+  h+='<div class="card"><h2>Répartition des mâles par taux de don <span>· '+tot+' mâles prélevés au moins une fois sur la période</span></h2>';
+  if(!tot)h+='<div class="msg">Aucun prélèvement sur cette période.</div>';
+  else{
+    h+=grp.map(g=>'<div class="dist"><b><span class="dot" style="background:'+g.col+'"></span>'+g.lab+'</b><div class="dbar">'+CL.map((c,x)=>{const q=g.t?g.n[x]/g.t*100:0;return q?'<div style="width:'+q+'%;background:'+heat(c[1])+'" title="'+c[0]+' : '+g.n[x]+' mâles">'+(q>=7?Math.round(q)+' %':'')+'</div>':'';}).join('')+'</div></div>').join('');
+    h+='<div class="tw" style="margin-top:12px"><table id="tDist"><thead><tr><th>Taux de don</th>'+grp.map(g=>'<th>'+g.lab+' — mâles</th><th>'+g.lab+' — %</th>').join('')+'</tr></thead><tbody>'
+      +CL.map((c,x)=>'<tr><td><span class="dot" style="background:'+heat(c[1])+';border-radius:3px;width:12px;height:12px"></span><b>'+c[0]+'</b></td>'+grp.map(g=>'<td>'+g.n[x]+'</td><td><b>'+P(pct(g.n[x],g.t))+'</b></td>').join('')+'</tr>').join('')
+      +'<tr class="tot"><td>Total</td>'+grp.map(g=>'<td>'+g.t+'</td><td>'+(g.t?'100 %':'—')+'</td>').join('')+'</tr></tbody></table></div><p><button class="btn" onclick="csv(\'tDist\',\'semence_repartition\')">⬇ Export CSV</button></p>';
+  }
+  h+='</div>';
+  el.innerHTML=h;
+  el.querySelectorAll('.hm').forEach(hm=>{
+    hm.onclick=e=>{const c=e.target.closest('.c');if(c&&c.dataset.a)openCage(hm.dataset.site,c.dataset.a,+c.dataset.i);};
+    hm.onmousemove=e=>{const c=e.target.closest('.c'),tip=$('tip');if(!c){tip.style.display='none';return;}tip.textContent=c.dataset.t;tip.style.display='block';tip.style.left=Math.min(e.clientX+12,innerWidth-250)+'px';tip.style.top=(e.clientY+16)+'px';};
+    hm.onmouseleave=()=>{$('tip').style.display='none';};
+  });
+  el.querySelectorAll('.zchk').forEach(c=>c.onchange=()=>{const o=S.zOff[c.dataset.k],a=c.dataset.a,x=o.indexOf(a);if(c.checked){if(x>=0)o.splice(x,1);}else if(x<0)o.push(a);render();});
+  el.querySelectorAll('.zall').forEach(b=>b.onclick=()=>{S.zOff[b.dataset.k]=[];render();});
+  $('fSeuil').onchange=e=>{S.seuil=Math.max(0,Math.min(100,+e.target.value||0));render();};
+  $('fMin').onchange=e=>{S.minT=Math.max(1,+e.target.value||1);render();};
+  $('tCg').onclick=e=>{const th=e.target.closest('th[data-s]');if(th){if(S.sort===th.dataset.s)S.dir=-S.dir;else{S.sort=th.dataset.s;S.dir=1;}render();return;}const tr=e.target.closest('tr.click');if(tr)openCage(tr.dataset.k,tr.dataset.a,+tr.dataset.i);};
+  if($('more'))$('more').onclick=()=>{S.showAll=true;render();};
+  if(S.cage&&S.sites.includes(S.cage.k))profil(f,t);else S.cage=null;
+}
+function openCage(k,a,i){S.cage={k,a,i};render();$('prof').scrollIntoView({behavior:'smooth',block:'start'});}
+function stepCage(n){const c=SITES[S.cage.k];let i=S.cage.i;do{i+=n;}while(c.fem.has(i));if(i<1||i>c.nb)return;S.cage.i=i;render();}
+
+function profil(f,t){
+  const{k,a,i}=S.cage,c=SITES[k],d=D[k];
+  if(S.profAll){f=d.dates[0]||f;t=d.dates[d.dates.length-1]||t;}
+  const hist=[],wk={},ops={};let aDon=0,aTent=0;
+  for(const date of d.dates){
+    if(date<f||date>t)continue;const arr=(d.sem[date]||{})[a];if(!arr)continue;
+    const w=weekKey(date),W=wk[w]||(wk[w]={don:0,tent:0,aDon:0,aTent:0});
+    for(let j=1;j<=c.nb;j++){if(c.fem.has(j))continue;const v=arr[j];if(v!==1&&v!==2&&v!==3)continue;W.aTent++;aTent++;if(v!==3){W.aDon++;aDon++;}}
+    const v=arr[i];if(v!==1&&v!==2&&v!==3)continue;const ok=v!==3;
+    hist.push({date,ok});W.tent++;if(ok)W.don++;
+    const nm=((d.op[date]||{})[a]||{})[i]||domOp(k,date,a);if(nm)for(const n of names(nm)){const O=ops[n]||(ops[n]={don:0,tent:0});O.tent++;if(ok)O.don++;}
+  }
+  const tent=hist.length,don=hist.filter(x=>x.ok).length,last=[...hist].reverse().find(x=>x.ok);
+  let serie='—';if(tent){const lastOk=hist[tent-1].ok;let n=0;for(let x=tent-1;x>=0&&hist[x].ok===lastOk;x--)n++;serie=n+' '+(lastOk?'✓':'✗')+' de suite';}
+  const vide=d.vides[a].has(i);
+  let h='<div class="card" style="border:2px solid '+c.color+'"><div class="row" style="margin-bottom:10px"><h2 style="margin:0;font-size:18px;flex:1">'+c.label+' · Allée '+a+' · Cage '+i+(vide?'<span class="badge">Vide actuellement</span>':'')+'</h2>'
+    +'<button class="btn" onclick="stepCage(-1)">‹ Cage préc.</button><button class="btn" onclick="stepCage(1)">Cage suiv. ›</button><button class="btn" onclick="S.cage=null;render()">✕ Fermer</button></div>'
+    +'<div class="row" style="margin-bottom:10px"><label><input type="checkbox" id="pAll"'+(S.profAll?' checked':'')+'> Tout l\'historique</label><span class="note" style="margin:0">'+(tent?fr(f)+' – '+fr(t):'')+'</span></div>';
+  if(!tent){h+='<div class="msg">Aucun prélèvement enregistré pour cette cage sur la période.</div></div>';$('prof').innerHTML=h;$('pAll').onchange=e=>{S.profAll=e.target.checked;render();};return;}
+  h+='<div class="kpis" style="margin-bottom:10px">'+tile('Taux de don',P(pct(don,tent)),'Allée '+a+' : '+P(pct(aDon,aTent)),'#0f9d58','💧')+tile('Donnés',don+' / '+tent,'prélèvements tentés','#2563c9','🦆')+tile('Dernier don',last?frS(last.date):'—',last?fr(last.date,{weekday:'long',day:'numeric',month:'long',year:'numeric'}):'jamais sur la période','#d9770a','📅')+tile('Série en cours',serie,'dernier passage : '+fr(hist[tent-1].date),'#7c3aed','🔁')+'</div>'
+    +'<div class="grid2"><div><h2>Taux de don par semaine <span>(%) · cage vs moyenne de l\'allée</span></h2><div class="chartbox"><canvas id="cCage"></canvas></div></div><div><h2>Historique des passages <span>· ✓ donné · ✗ non donné</span></h2><div class="cal">';
+  const map={};hist.forEach(x=>map[x.date]=x.ok);
+  h+='<div class="wk"><span></span>'+['L','M','M','J','V','S','D'].map(x=>'<span style="text-align:center">'+x+'</span>').join('')+'</div>';
+  for(let m=monday(hist[tent-1].date);m>=monday(hist[0].date);m=add(m,-7)){
+    let any=false,cells='';for(let j=0;j<7;j++){const dd=add(m,j),v=map[dd];if(v!==undefined)any=true;cells+='<div class="d '+(v===true?'ok':v===false?'ko':'')+'" title="'+fr(dd)+'">'+(v===true?'✓':v===false?'✗':'·')+'</div>';}
+    if(any)h+='<div class="wk"><span>S'+weekKey(m).slice(6)+' · '+frS(m)+'</span>'+cells+'</div>';
+  }
+  h+='</div></div></div>';
+  const on=Object.keys(ops).sort((x,y)=>ops[y].tent-ops[x].tent);
+  if(on.length)h+='<h2 style="margin-top:14px">Préleveurs sur cette cage</h2><div class="tw"><table><thead><tr><th>Préleveur</th><th>Passages</th><th>Donnés</th><th>Taux de don</th></tr></thead><tbody>'+on.map(n=>'<tr><td>'+esc(n)+'</td><td>'+ops[n].tent+'</td><td>'+ops[n].don+'</td><td>'+pill(pct(ops[n].don,ops[n].tent))+'</td></tr>').join('')+'</tbody></table></div>';
+  h+='</div>';$('prof').innerHTML=h;
+  $('pAll').onchange=e=>{S.profAll=e.target.checked;render();};
+  const ws=Object.keys(wk).sort();
+  charts.cCage=new Chart($('cCage'),{data:{labels:ws.map(w=>w.slice(5)),datasets:[
+    {type:'line',label:'Moyenne allée '+a,data:ws.map(w=>pct(wk[w].aDon,wk[w].aTent)),borderColor:'#8a94a6',backgroundColor:'#8a94a6',borderWidth:2,borderDash:[5,4],pointRadius:0,tension:.25},
+    {type:'bar',label:'Cage '+a+i,data:ws.map(w=>pct(wk[w].don,wk[w].tent)),backgroundColor:c.color,borderRadius:4,maxBarThickness:22}]},
+    options:{responsive:true,maintainAspectRatio:false,interaction:{mode:'index',intersect:false},plugins:{legend:{position:'bottom',labels:{boxWidth:12,boxHeight:12,color:'#566175'}},tooltip:{callbacks:{label:x=>x.dataset.label+' : '+(x.parsed.y==null?'pas de passage':String(x.parsed.y).replace('.',',')+' %')}}},
+      scales:{x:{grid:{display:false},ticks:{color:'#8a94a6',maxRotation:0,autoSkipPadding:10}},y:{beginAtZero:true,max:100,grid:{color:'#eef1f6'},border:{display:false},ticks:{color:'#8a94a6',callback:v=>v+' %'}}}}});
+}
+
+function opsTab(el,R){
+  const rows=[];for(const k of S.sites)for(const n in R[k].op){const O=R[k].op[n];rows.push({k,n,tent:O.don+O.non,don:O.don,non:O.non,al:O.al,days:O.days.size});}
+  rows.sort((x,y)=>y.tent-x.tent);
+  const max=Math.max(1,...rows.map(r=>r.tent));
+  let h='<div class="card"><h2>Préleveurs</h2>';
+  if(!rows.length)h+='<div class="msg">Aucun préleveur enregistré sur cette période.</div>';
+  else h+='<div class="tw"><table id="tOp"><thead><tr><th>Préleveur</th><th>Site</th><th>Jours</th><th>Allées faites</th><th>Mâles prélevés</th><th>✓ Donnés</th><th>✗ Non donnés</th><th>Taux de don</th><th>Mâles / jour</th></tr></thead><tbody>'
+    +rows.map(r=>'<tr><td><b>'+esc(r.n)+'</b></td><td><span class="dot" style="background:'+SITES[r.k].color+'"></span>'+SITES[r.k].label+'</td><td>'+r.days+'</td><td>'+r.al+'</td><td><span class="bar" style="width:'+Math.round(r.tent/max*70)+'px;background:'+SITES[r.k].color+'"></span>'+N(r.tent)+'</td><td>'+N(r.don)+'</td><td>'+N(r.non)+'</td><td>'+pill(pct(r.don,r.tent))+'</td><td>'+N(r.tent/r.days,1)+'</td></tr>').join('')
+    +'</tbody></table></div><p><button class="btn" onclick="csv(\'tOp\',\'semence_preleveurs\')">⬇ Export CSV</button></p>';
+  h+='<div class="note">Le préleveur n\'étant enregistré que sur les mâles qui donnent, chaque allée du jour (donnés + non donnés) est attribuée à son préleveur majoritaire, comme dans l\'export Excel de l\'app Semence. Une allée faite en binôme (« A &amp; B ») compte pour chacun des deux.'+(S.sites.some(k=>R[k].sansOp)?' Allées sans aucun préleveur enregistré : '+S.sites.filter(k=>R[k].sansOp).map(k=>SITES[k].label+' '+N(R[k].sansOp)+' mâles').join(', ')+' non attribués.':'')+'</div></div>';
+  el.innerHTML=h;
+}
+
+function csv(id,name){
+  const t=$(id);if(!t)return;
+  const txt=[...t.rows].map(r=>[...r.cells].map(c=>'"'+c.textContent.replace(/[▲▼]/g,'').trim().replace(/"/g,'""')+'"').join(';')).join('\r\n');
+  const[f,to]=range();const a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['﻿'+txt],{type:'text/csv;charset=utf-8'}));a.download=name+'_'+f+'_'+to+'.csv';document.body.appendChild(a);a.click();a.remove();
+}
+
+/* ---------- événements ---------- */
+$('segSite').onclick=e=>{const b=e.target.closest('button');if(b){S.sites=b.dataset.v.split(',');render();}};
+$('segMode').onclick=e=>{const b=e.target.closest('button');if(!b)return;if(b.dataset.v==='custom'){const[f,t]=range();S.from=f;S.to=t;}S.mode=b.dataset.v;render();};
+$('tabs').onclick=e=>{const b=e.target.closest('button');if(b){S.tab=b.dataset.v;render();}};
+$('prev').onclick=()=>shift(-1);$('next').onclick=()=>shift(1);
+$('today').onclick=()=>{S.anchor=iso(new Date());if(S.mode==='custom'||S.mode==='all')S.mode='week';render();};
+$('dFrom').onchange=e=>{if(!e.target.value)return;const[,t]=range();S.from=e.target.value;S.to=t<S.from?S.from:t;S.mode='custom';render();};
+$('dTo').onchange=e=>{if(!e.target.value)return;const[f]=range();S.to=e.target.value;S.from=f>S.to?S.to:f;S.mode='custom';render();};
+$('reload').onclick=load;
+load();
+</script>
+</body>
+</html>
