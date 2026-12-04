@@ -121,6 +121,9 @@ tr.tot td{background:#eef3fb}
     <div class="row" style="margin-bottom:10px"><span class="lbl">Site</span>
       <div class="seg" id="segSite"><button data-v="NT">NT2</button><button data-v="SG">SG</button><button data-v="NT,SG">Les deux</button></div>
     </div>
+    <div class="row" id="rowLot" style="margin-bottom:10px;display:none"><span class="lbl">Lot SG</span>
+      <div class="seg" id="segLot"></div>
+    </div>
     <div class="row" style="margin-bottom:10px"><span class="lbl">Période</span>
       <div class="seg" id="segMode"><button data-v="day">Jour</button><button data-v="week">Semaine</button><button data-v="month">Mois</button><button data-v="year">Année</button><button data-v="all">Tout</button><button data-v="custom">Dates</button></div>
     </div>
@@ -143,7 +146,9 @@ tr.tot td{background:#eef3fb}
 const DB='https://afr-nt2-default-rtdb.europe-west1.firebasedatabase.app/';
 const SITES={
   NT:{label:'NT2',color:'#2563c9',nb:81,fem:new Set([1,22,39,56,73]),p:{sem:'semence',tub:'tubes',op:'operateurs',vid:'cagesVides',det:'tubesDetail'}},
-  SG:{label:'SG',color:'#d9770a',nb:72,fem:new Set([1,20,39,58]),p:{sem:'semenceSG',tub:'tubesSG',op:'operateursSG',vid:'cagesVidesSG',det:'tubesDetailSG'}}
+  SG:{label:'SG',color:'#d9770a',nb:72,fem:new Set([1,20,39,58]),p:{sem:'semenceSG',tub:'tubesSG',op:'operateursSG',vid:'cagesVidesSG',det:'tubesDetailSG'},
+    /* Lots de mâles de SG, par allées. À modifier ici quand un lot change d'allée. */
+    lots:[{id:'1',label:'Lot 1',al:'F',txt:'allée F',color:'#7c3aed'},{id:'2',label:'Lot 2',al:'GHIJKL',txt:'allées G à L',color:'#0f9d58'},{id:'3',label:'Lot 3',al:'ABCDE',txt:'allées A à E',color:'#d03b3b'}]}
 };
 const ALLEES='ABCDEFGHIJKL'.split('');
 const D={};
@@ -161,9 +166,9 @@ const fr=(s,o)=>pd(s).toLocaleDateString('fr-FR',o||{day:'numeric',month:'short'
 const frS=s=>pd(s).toLocaleDateString('fr-FR',{day:'2-digit',month:'2-digit'});
 
 /* ---------- état ---------- */
-const S={sites:['NT','SG'],mode:'week',anchor:iso(new Date()),from:'',to:'',tab:'vue',gran:'auto',cage:null,profAll:true,seuil:100,minT:5,sort:'taux',dir:1,opSort:'tent',showAll:false,zOff:{NT:[],SG:[]}};
-try{const s=JSON.parse(localStorage.getItem('semAnalyse')||'null');if(s){['sites','mode','tab','gran'].forEach(k=>{if(s[k])S[k]=s[k];});if(S.mode==='custom')S.mode='week';if(s.zOff)for(const k of ['NT','SG'])if(Array.isArray(s.zOff[k]))S.zOff[k]=s.zOff[k];}}catch(e){}
-const save=()=>{try{localStorage.setItem('semAnalyse',JSON.stringify({sites:S.sites,mode:S.mode,tab:S.tab,gran:S.gran,zOff:S.zOff}));}catch(e){}};
+const S={sites:['NT','SG'],mode:'week',anchor:iso(new Date()),from:'',to:'',tab:'vue',gran:'auto',cage:null,profAll:true,seuil:100,minT:5,sort:'taux',dir:1,opSort:'tent',showAll:false,lot:'all',zOff:{NT:[],SG:[]}};
+try{const s=JSON.parse(localStorage.getItem('semAnalyse')||'null');if(s){['sites','mode','tab','gran','lot'].forEach(k=>{if(s[k])S[k]=s[k];});if(S.mode==='custom')S.mode='week';if(s.zOff)for(const k of ['NT','SG'])if(Array.isArray(s.zOff[k]))S.zOff[k]=s.zOff[k];}}catch(e){}
+const save=()=>{try{localStorage.setItem('semAnalyse',JSON.stringify({sites:S.sites,mode:S.mode,tab:S.tab,gran:S.gran,lot:S.lot,zOff:S.zOff}));}catch(e){}};
 
 function bounds(){let a='9999',b='0000';for(const k of S.sites){const ds=D[k].dates;if(ds.length){if(ds[0]<a)a=ds[0];if(ds[ds.length-1]>b)b=ds[ds.length-1];}}if(a>b){a=b=iso(new Date());}return[a,b];}
 function range(){
@@ -220,6 +225,21 @@ const granOf=(f,t)=>{const n=(pd(t)-pd(f))/864e5,auto=n<=31?'day':n<=200?'week':
 const bkey=(date,g)=>g==='day'?date:g==='week'?weekKey(date):date.slice(0,7);
 const blabel=(k,g)=>g==='day'?frS(k):g==='week'?k.slice(5)+' '+k.slice(2,4):new Date(k+'-15T12:00:00').toLocaleDateString('fr-FR',{month:'short',year:'2-digit'});
 const Z=()=>({don:0,non:0,tub:0,actifs:0,days:0,ml:0,donT:0,donM:0,sansDil:0});
+/* Lots : allées retenues pour un site (toutes, ou celles du lot choisi), libellé du site avec son lot, et cumul d'un lot à partir des cumuls par allée. */
+const lotSel=k=>{const L=SITES[k].lots;return L&&S.lot!=='all'?L.find(l=>l.id===S.lot)||null:null;};
+const alsOf=k=>{const l=lotSel(k);return l?l.al.split(''):ALLEES;};
+const slab=k=>{const l=lotSel(k);return SITES[k].label+(l?' · '+l.label:'');};
+function lotAgg(o,l){
+  const T=Object.assign(Z(),{bk:{}}),B=x=>T.bk[x]||(T.bk[x]=Z());
+  for(const a of l.al){
+    const A=o.al[a];if(A)for(const x of ['don','non','tub','ml','donT','donM','actifs'])T[x]+=A[x];
+    const t=o.alBkT[a]||{},m=o.alBk[a]||{},n=o.alBkD[a]||{};
+    for(const x in t){B(x).don+=t[x].don;B(x).non+=t[x].non;}
+    for(const x in m)B(x).ml+=m[x];
+    for(const x in n)B(x).donM+=n[x];
+  }
+  return T;
+}
 /* ml de semence d'une allée-jour = tubes × (12 − diluant réel saisi dans l'app Semence pour ce jour et cette allée).
    Sans diluant saisi (saisies antérieures à la fenêtre des tubes dessinés) : null, la semence n'est pas calculée. */
 function semMl(k,date,a,t){const x=((D[k].det||{})[date]||{})[a],dil=x?parseFloat(x.dilMl):NaN;return isFinite(dil)&&dil>=0&&dil<12?t*(12-dil):null;}
@@ -233,11 +253,11 @@ function domOp(k,date,a){
 }
 
 function compute(k,from,to,g){
-  const c=SITES[k],d=D[k],o=Object.assign(Z(),{al:{},cage:{},bk:{},op:{},sansOp:0,alBk:{},alBkD:{},jr:{}});
+  const c=SITES[k],d=D[k],AL=alsOf(k),o=Object.assign(Z(),{al:{},cage:{},bk:{},op:{},sansOp:0,alBk:{},alBkD:{},alBkT:{},jr:{}});
   for(const date of d.dates){
     if(date<from||date>to)continue;
     const day=d.sem[date]||{},tbJ=d.tub[date]||{},key=bkey(date,g),B=o.bk[key]||(o.bk[key]=Z());let anyDay=false;
-    for(const a of ALLEES){
+    for(const a of AL){
       const arr=day[a];if(!arr)continue;
       let any=false,dDon=0,dNon=0;const A=o.al[a]||(o.al[a]=Z());
       for(let i=1;i<=c.nb;i++){
@@ -247,10 +267,11 @@ function compute(k,from,to,g){
       }
       if(any){const dom=domOp(k,date,a);if(dom)for(const n of names(dom)){const O=o.op[n]||(o.op[n]={don:0,non:0,al:0,days:new Set()});O.don+=dDon;O.non+=dNon;O.al++;O.days.add(date);}else{o.sansOp+=dDon+dNon;}
         const tJ=num(tbJ[a]);if(tJ>0){o.donT+=dDon;A.donT+=dDon;B.donT+=dDon;if(semMl(k,date,a,tJ)!=null){o.donM+=dDon;A.donM+=dDon;B.donM+=dDon;const Y=o.alBkD[a]||(o.alBkD[a]={});Y[key]=(Y[key]||0)+dDon;}}
+        const Tk=o.alBkT[a]||(o.alBkT[a]={}),tt=Tk[key]||(Tk[key]={don:0,non:0});tt.don+=dDon;tt.non+=dNon;
         A.days++;anyDay=true;}
     }
-    if(anyDay){o.days++;B.days++;for(const a of ALLEES){const n=actifs(k,a);o.actifs+=n;B.actifs+=n;(o.al[a]||(o.al[a]=Z())).actifs+=n;}}
-    const tb=d.tub[date];if(tb)for(const a of ALLEES){const t=num(tb[a]);if(!t)continue;const ml=semMl(k,date,a,t),A=o.al[a]||(o.al[a]=Z());o.tub+=t;B.tub+=t;A.tub+=t;if(ml==null){o.sansDil++;A.sansDil++;continue;}o.ml+=ml;B.ml+=ml;A.ml+=ml;const X=o.alBk[a]||(o.alBk[a]={});X[key]=(X[key]||0)+ml;}
+    if(anyDay){o.days++;B.days++;for(const a of AL){const n=actifs(k,a);o.actifs+=n;B.actifs+=n;(o.al[a]||(o.al[a]=Z())).actifs+=n;}}
+    const tb=d.tub[date];if(tb)for(const a of AL){const t=num(tb[a]);if(!t)continue;const ml=semMl(k,date,a,t),A=o.al[a]||(o.al[a]=Z());o.tub+=t;B.tub+=t;A.tub+=t;if(ml==null){o.sansDil++;A.sansDil++;continue;}o.ml+=ml;B.ml+=ml;A.ml+=ml;const X=o.alBk[a]||(o.alBk[a]={});X[key]=(X[key]||0)+ml;}
   }
   return o;
 }
@@ -268,13 +289,14 @@ function render(){
   if(!D.NT||!D.SG)return;
   save();killCharts();
   setSeg('segSite',S.sites.join(','));setSeg('segMode',S.mode);setSeg('tabs',S.tab);
+  $('rowLot').style.display=S.sites.includes('SG')?'':'none';setSeg('segLot',S.lot);
   const[f,t]=range();$('perLabel').textContent=perLabel();$('dFrom').value=f;$('dTo').value=t;
   $('prev').disabled=$('next').disabled=S.mode==='all';
   const g=granOf(f,t),R={};S.sites.forEach(k=>R[k]=compute(k,f,t,g));
   const el=$('content');
   if(S.tab==='vue')vue(el,R,g);else if(S.tab==='allees')allees(el,R,g);else if(S.tab==='cages')cages(el,R,f,t);else opsTab(el,R);
 }
-const sub=(R,fn)=>S.sites.length<2?'':S.sites.map(k=>'<span class="dot" style="background:'+SITES[k].color+'"></span>'+SITES[k].label+' '+fn(R[k])).join(' &nbsp; ');
+const sub=(R,fn)=>S.sites.length<2?'':S.sites.map(k=>'<span class="dot" style="background:'+SITES[k].color+'"></span>'+slab(k)+' '+fn(R[k])).join(' &nbsp; ');
 const sum=(R,key)=>S.sites.reduce((s,k)=>s+R[k][key],0);
 const tile=(k,v,s,col,ico)=>'<div class="kpi" style="--c:'+(col||'#1a3a6b')+'">'+(ico?'<div class="ico">'+ico+'</div>':'')+'<div class="k">'+k+'</div><div class="v">'+v+'</div><div class="s">'+(s||'&nbsp;')+'</div></div>';
 
@@ -289,12 +311,19 @@ function vue(el,R,g){
     +tile('Tubes récoltés',N(T.tub,1),sub(R,o=>N(o.tub,1)),'#d9770a','🧪')
     +tile('Jours de récolte',N(days),sub(R,o=>N(o.days)+' j'),'#0891b2','📅')
     +'</div>';
+  /* Lots de SG : détaillés tant qu'aucun lot précis n'est choisi */
+  const LS=S.sites.includes('SG')&&S.lot==='all'?SITES.SG.lots.map(l=>({l,T:lotAgg(R.SG,l)})):null,parLot=LS&&S.sites.length===1;
+  const semM=o=>o.ml&&o.donM?Math.round(o.ml/o.donM*100)/100:null;
+  if(LS)h+='<div class="card"><h2><span class="dot" style="background:'+SITES.SG.color+'"></span>SG — par lot de mâles</h2><div class="tw"><table id="tLot"><thead><tr><th>Lot</th><th>Allées</th><th>✓ Donnés</th><th>✗ Non donnés</th><th>Taux de don</th><th>Utilisation</th><th>Tubes</th><th>Semence / mâle</th></tr></thead><tbody>'
+    +LS.map(x=>'<tr><td><span class="dot" style="background:'+x.l.color+'"></span><b>'+x.l.label+'</b></td><td>'+x.l.txt+'</td><td>'+N(x.T.don)+'</td><td>'+N(x.T.non)+'</td><td>'+pill(tx(x.T))+'</td><td>'+P(ut(x.T))+'</td><td>'+N(x.T.tub,1)+'</td><td>'+(semM(x.T)==null?'—':N(semM(x.T),2)+' ml')+'</td></tr>').join('')
+    +'<tr class="tot"><td>SG</td><td>A à L</td><td>'+N(R.SG.don)+'</td><td>'+N(R.SG.non)+'</td><td>'+pill(tx(R.SG))+'</td><td>'+P(ut(R.SG))+'</td><td>'+N(R.SG.tub,1)+'</td><td>'+(semM(R.SG)==null?'—':N(semM(R.SG),2)+' ml')+'</td></tr>'
+    +'</tbody></table></div><p><button class="btn" onclick="csv(\'tLot\',\'semence_lots_SG\')">⬇ Export CSV</button></p><div class="note">Répartition des lots par allée appliquée à toute la période affichée. Semence / mâle = ml de semence ÷ mâles donneurs, sur les jours où tubes et diluant sont saisis.</div></div>';
   const keys=[...new Set(S.sites.flatMap(k=>Object.keys(R[k].bk)))].sort();
   const gl={day:'par jour',week:'par semaine',month:'par mois'}[g];
   h+='<div class="card"><div class="row"><span class="lbl">Détail</span><div class="seg" id="segGran"><button data-v="auto">Auto</button><button data-v="day">Jour</button><button data-v="week">Semaine</button><button data-v="month">Mois</button></div></div></div>';
-  h+='<div class="grid2"><div class="card"><h2>Taux de don <span>'+gl+' (%)</span></h2><div class="chartbox"><canvas id="cTaux"></canvas></div></div>'
+  h+='<div class="grid2"><div class="card"><h2>Taux de don <span>'+gl+' (%)'+(parLot?' · par lot':'')+'</span></h2><div class="chartbox"><canvas id="cTaux"></canvas></div></div>'
     +'<div class="card"><h2>Tubes récoltés <span>'+gl+'</span></h2><div class="chartbox"><canvas id="cTub"></canvas></div></div>'
-    +'<div class="card"><h2>Semence par mâle donneur <span>'+gl+' (ml / mâle)</span></h2><div class="chartbox"><canvas id="cSem"></canvas></div></div>'
+    +'<div class="card"><h2>Semence par mâle donneur <span>'+gl+' (ml / mâle)'+(parLot?' · par lot':'')+'</span></h2><div class="chartbox"><canvas id="cSem"></canvas></div></div>'
     +'<div class="card"><h2>Taux d\'utilisation <span>'+gl+' (%)</span></h2><div class="chartbox"><canvas id="cUt"></canvas></div></div>'
     +'<div class="card"><h2>Mâles donnés / non donnés <span>'+gl+'</span></h2><div class="chartbox"><canvas id="cVol"></canvas></div></div></div>';
   h+='<div class="card"><details><summary>Voir le tableau des données</summary><div class="tw"><table id="tBk"><thead><tr><th>Période</th>'
@@ -304,16 +333,19 @@ function vue(el,R,g){
   el.innerHTML=h;setSeg('segGran',S.gran);
   $('segGran').onclick=e=>{const b=e.target.closest('button');if(b){S.gran=b.dataset.v;render();}};
   const labels=keys.map(x=>blabel(x,g));
-  const ser=fn=>S.sites.map(k=>({label:SITES[k].label,data:keys.map(x=>R[k].bk[x]?fn(R[k].bk[x]):null),borderColor:SITES[k].color,backgroundColor:SITES[k].color,pointBackgroundColor:SITES[k].color,borderWidth:2.5,pointRadius:keys.length>60?0:3,pointHoverRadius:5,tension:.25,spanGaps:true,borderRadius:4,maxBarThickness:26}));
+  const ser=fn=>S.sites.map(k=>({label:slab(k),data:keys.map(x=>R[k].bk[x]?fn(R[k].bk[x]):null),borderColor:SITES[k].color,backgroundColor:SITES[k].color,pointBackgroundColor:SITES[k].color,borderWidth:2.5,pointRadius:keys.length>60?0:3,pointHoverRadius:5,tension:.25,spanGaps:true,borderRadius:4,maxBarThickness:26}));
   const area=a=>a.map(x=>Object.assign(x,{fill:true,backgroundColor:x.borderColor+'1f'}));
-  mk('cTaux','line',labels,area(ser(tx)),true);
+  /* SG seul, tous lots : une courbe par lot + l'ensemble du site en pointillé */
+  const serLot=fn=>LS.map(x=>({label:x.l.label+' ('+x.l.txt+')',data:keys.map(y=>x.T.bk[y]?fn(x.T.bk[y]):null),borderColor:x.l.color,backgroundColor:x.l.color,pointBackgroundColor:x.l.color,borderWidth:2.5,pointRadius:keys.length>60?0:3,pointHoverRadius:5,tension:.25,spanGaps:true}))
+    .concat(ser(fn).map(d=>Object.assign(d,{label:'SG ensemble',borderColor:'#8a94a6',backgroundColor:'#8a94a6',pointBackgroundColor:'#8a94a6',borderWidth:2,borderDash:[5,4],pointRadius:0})));
+  mk('cTaux','line',labels,parLot?serLot(tx):area(ser(tx)),true);
   mk('cTub','bar',labels,ser(b=>b.tub?Math.round(b.tub*10)/10:null),false);
-  mk('cSem','line',labels,area(ser(b=>b.ml&&b.donM?Math.round(b.ml/b.donM*100)/100:null)),false);
+  mk('cSem','line',labels,parLot?serLot(semM):area(ser(semM)),false);
   mk('cUt','line',labels,area(ser(ut)),true);
   const multi=S.sites.length>1;
   const vol=S.sites.flatMap(k=>[
-    {label:(multi?SITES[k].label+' · ':'')+'donnés',stack:k,data:keys.map(x=>(R[k].bk[x]||Z()).don),backgroundColor:SITES[k].color,borderColor:'#fff',borderWidth:1,borderRadius:3,maxBarThickness:26},
-    {label:(multi?SITES[k].label+' · ':'')+'non donnés',stack:k,data:keys.map(x=>(R[k].bk[x]||Z()).non),backgroundColor:SITES[k].color+'55',borderColor:'#fff',borderWidth:1,borderRadius:3,maxBarThickness:26}]);
+    {label:(multi?slab(k)+' · ':'')+'donnés',stack:k,data:keys.map(x=>(R[k].bk[x]||Z()).don),backgroundColor:SITES[k].color,borderColor:'#fff',borderWidth:1,borderRadius:3,maxBarThickness:26},
+    {label:(multi?slab(k)+' · ':'')+'non donnés',stack:k,data:keys.map(x=>(R[k].bk[x]||Z()).non),backgroundColor:SITES[k].color+'55',borderColor:'#fff',borderWidth:1,borderRadius:3,maxBarThickness:26}]);
   mk('cVol','bar',labels,vol,false,true);
 }
 function mk(id,type,labels,datasets,isPct,stacked){
@@ -331,9 +363,9 @@ function allees(el,R,g){
   let h='<div class="card"><div class="row"><span class="lbl">Courbes</span><div class="seg" id="segGran"><button data-v="auto">Auto</button><button data-v="day">Jour</button><button data-v="week">Semaine</button><button data-v="month">Mois</button></div></div></div>';
   for(const k of S.sites){
     const o=R[k],max=Math.max(1,...ALLEES.map(a=>o.al[a]?tx(o.al[a])||0:0));
-    h+='<div class="card"><h2><span class="dot" style="background:'+SITES[k].color+'"></span>'+SITES[k].label+' — par allée</h2><div class="tw"><table id="tAl'+k+'"><thead><tr><th>Allée</th><th>Jours</th><th>✓ Donnés</th><th>✗ Non donnés</th><th>Taux de don</th><th>Utilisation</th><th>Tubes</th><th>Tubes / jour</th><th>Mâles / tube</th><th>Semence / mâle</th></tr></thead><tbody>';
+    h+='<div class="card"><h2><span class="dot" style="background:'+SITES[k].color+'"></span>'+slab(k)+' — par allée</h2><div class="tw"><table id="tAl'+k+'"><thead><tr><th>Allée</th><th>Jours</th><th>✓ Donnés</th><th>✗ Non donnés</th><th>Taux de don</th><th>Utilisation</th><th>Tubes</th><th>Tubes / jour</th><th>Mâles / tube</th><th>Semence / mâle</th></tr></thead><tbody>';
     let n=0;
-    for(const a of ALLEES){const A=o.al[a]||Z();if(A.don+A.non>0||A.tub)n++;const t=tx(A);
+    for(const a of alsOf(k)){const A=o.al[a]||Z();if(A.don+A.non>0||A.tub)n++;const t=tx(A);
       h+='<tr><td><b>'+a+'</b></td><td>'+A.days+'</td><td>'+N(A.don)+'</td><td>'+N(A.non)+'</td><td><span class="bar" style="width:'+Math.round((t||0)/max*70)+'px;background:'+SITES[k].color+'"></span>'+pill(t)+'</td><td>'+P(ut(A))+'</td><td>'+N(A.tub,1)+'</td><td>'+(A.days?N(A.tub/A.days,2):'—')+'</td>'+mt(A)+'</tr>';}
     h+='<tr class="tot"><td>Total</td><td>'+o.days+'</td><td>'+N(o.don)+'</td><td>'+N(o.non)+'</td><td>'+pill(tx(o))+'</td><td>'+P(ut(o))+'</td><td>'+N(o.tub,1)+'</td><td>'+(o.days?N(o.tub/o.days,2):'—')+'</td>'+mt(o)+'</tr>';
     h+='</tbody></table></div><p><button class="btn" onclick="csv(\'tAl'+k+'\',\'semence_allees_'+k+'\')">⬇ Export CSV</button></p>'
@@ -371,9 +403,9 @@ function cages(el,R,f,t){
   let h='<div id="prof"></div>';
   for(const k of S.sites){
     const c=SITES[k],o=R[k];
-    h+='<div class="card"><h2><span class="dot" style="background:'+c.color+'"></span>'+c.label+' — taux de don par cage <span>· toucher une cage pour son profil</span></h2><div class="hmw"><div class="hm" data-site="'+k+'" style="grid-template-columns:20px repeat('+c.nb+',17px)"><div></div>';
+    h+='<div class="card"><h2><span class="dot" style="background:'+c.color+'"></span>'+slab(k)+' — taux de don par cage <span>· toucher une cage pour son profil</span></h2><div class="hmw"><div class="hm" data-site="'+k+'" style="grid-template-columns:20px repeat('+c.nb+',17px)"><div></div>';
     for(let i=1;i<=c.nb;i++)h+='<div class="h">'+(i%5===0||i===1?i:'')+'</div>';
-    for(const a of ALLEES){
+    for(const a of alsOf(k)){
       h+='<div class="al">'+a+'</div>';
       for(let i=1;i<=c.nb;i++){
         if(c.fem.has(i)){h+='<div class="c f" data-t="Cage '+a+i+' — femelle"></div>';continue;}
@@ -491,6 +523,8 @@ function csv(id,name){
 /* ---------- événements ---------- */
 $('segSite').onclick=e=>{const b=e.target.closest('button');if(b){S.sites=b.dataset.v.split(',');render();}};
 $('segMode').onclick=e=>{const b=e.target.closest('button');if(!b)return;if(b.dataset.v==='custom'){const[f,t]=range();S.from=f;S.to=t;}S.mode=b.dataset.v;render();};
+$('segLot').innerHTML='<button data-v="all">Tous les lots</button>'+SITES.SG.lots.map(l=>'<button data-v="'+l.id+'">'+l.label+' · '+l.txt+'</button>').join('');
+$('segLot').onclick=e=>{const b=e.target.closest('button');if(b){S.lot=b.dataset.v;render();}};
 $('tabs').onclick=e=>{const b=e.target.closest('button');if(b){S.tab=b.dataset.v;render();}};
 $('prev').onclick=()=>shift(-1);$('next').onclick=()=>shift(1);
 $('today').onclick=()=>{S.anchor=iso(new Date());if(S.mode==='custom'||S.mode==='all')S.mode='week';render();};
