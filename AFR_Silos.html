@@ -212,6 +212,15 @@
   .cfg-act .fld{width:150px}
   .cfg-msg{font-size:12px;color:var(--muted);margin-top:8px;min-height:16px}
   .cfg-msg.ok{color:var(--ok)} .cfg-msg.ko{color:var(--crit)}
+  .nt-site{background:var(--surface2);border:1px solid var(--border);border-radius:12px;padding:12px;margin-bottom:10px}
+  .nt-head{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px}
+  .nt-all{background:none;border:1px solid var(--border);color:var(--muted);border-radius:8px;padding:4px 9px;font-size:11.5px;cursor:pointer}
+  .nt-list{display:flex;flex-wrap:wrap;gap:8px}
+  .nt-chk{display:inline-flex;align-items:center;gap:7px;background:var(--surface);border:1px solid var(--border);
+    border-radius:9px;padding:8px 11px;font-size:13px;cursor:pointer;user-select:none}
+  .nt-chk input{width:17px;height:17px;accent-color:var(--accent)}
+  .nt-chk small{color:var(--muted);font-size:11px}
+  .gear.on{color:var(--ok);border-color:var(--ok)}
   .cfg-sep{border:none;border-top:1px solid var(--border);margin:14px 0}
 
   @media(max-width:520px){ .cfg-grid{grid-template-columns:1fr 1fr} .cfg-act .fld{width:120px} }
@@ -241,11 +250,25 @@
       <div class="stat crit"><span class="v" id="sumCrit">0</span><span class="l">À commander</span></div>
       <div class="spacer"></div>
       <button class="demo-btn" id="demoBtn" onclick="toggleDemo()">Mode démo</button>
+      <button class="gear" id="bellBtn" onclick="openNotif()" title="Être averti quand un silo est presque vide">🔔 Alertes</button>
       <button class="gear" onclick="openCfg()" title="Calibration des silos (accès protégé)">⚙ Réglages</button>
     </div>
   </header>
 
   <div class="grid" id="grid"></div>
+
+  <div class="modal" id="notifModal" onclick="if(event.target===this)closeNotif()">
+    <div class="sheet">
+      <div class="sheet-head">
+        <div>
+          <h2>Alertes « silo presque vide »</h2>
+          <p class="lead">Coche les silos pour lesquels tu veux une notification sur <b>cet appareil</b>. Le choix est propre à chaque téléphone.</p>
+        </div>
+        <button class="x-btn" onclick="closeNotif()" title="Fermer">✕</button>
+      </div>
+      <div id="notifBody"></div>
+    </div>
+  </div>
 
   <div class="modal" id="cfgModal" onclick="if(event.target===this)closeCfg()">
     <div class="sheet">
@@ -271,6 +294,7 @@
 
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-messaging-compat.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
 <script>
 // ============ CONFIG FIREBASE (projet afr-nt2) ============
@@ -1273,6 +1297,141 @@ function cfgDTop(id){
   cfgEl(`cfg_dTop_${id}`).value = v.toFixed(2);
   cfgMsg(id,`dTop proposé : ${v.toFixed(2)} m (lecture ${dist} cm silo vide). Vérifier puis Enregistrer.`,'');
 }
+
+// ============ ALERTES PUSH « SILO PRESQUE VIDE » (silos_notif) ============
+// Même principe que Signalements / Messagerie (FCM + Cloud Function), avec en plus
+// le choix des silos PAR APPAREIL :
+//   silos_notif/seuils/{ID}       = { vide, alerte, type }  <- publié par cette page
+//   silos_notif/abonnes/{appareil} = { token, silos:{ID:true}, nom, ts }
+//   silos_notif/etat/{ID}         = { bas, ts, d }          <- tenu par la Cloud Function
+// La Cloud Function notifySiloBas compare la distance brute du capteur à « alerte ».
+// alerte = distance à laquelle le silo passe sous ALERTE_TONNES (par défaut le seuil
+//          « À commander » de la page), et au plus tard à MARGE_ALERTE_CM du niveau
+//          « vide » de la calibration (dFond, dVide, ou hauteur totale).
+//          Une modif dans Réglages est republiée toute seule.
+const NOTIF_PATH      = 'silos_notif';
+const MARGE_ALERTE_CM = 50;      // alerte au plus tard à 50 cm du niveau « vide »
+// Tonnage qui déclenche l'alerte, par type. Mettre null pour n'utiliser que la marge
+// en cm (attention : à 50 cm du vide il ne reste que ~30 kg dans le bas du cône).
+const ALERTE_TONNES   = { paille:SEUILS.paille.crit, aliment:SEUILS.aliment.crit };
+const FCM_VAPID_KEY   = 'BDKvTp5wRGASkvxuvgiOkdlhCDCBf-usWfaHqqsQ28MBx-BsOXC_rm0epVWr9IcgDXnSsZSnoEeKgw8qbYPGQmo';
+
+const distVideDe = s => {
+  const g = geoDe(s);
+  if (g.dFond!==undefined) return Math.round(g.dFond);
+  if (g.dVide!==undefined) return Math.round(g.dVide);
+  return Math.round((g.hCyl+g.hCone+g.dTop)*100);
+};
+
+const distAlerteDe = s => {
+  const g = geoDe(s), max = distVideDe(s) - MARGE_ALERTE_CM;
+  const T = ALERTE_TONNES && ALERTE_TONNES[s.type];
+  if (!T || !(calcSilo(max, g).tonnes < T) || calcSilo(0, g).tonnes <= T) return max;
+  let lo = 0, hi = max;                               // tonnes(lo) > T >= tonnes(hi)
+  while (hi-lo > 1){ const m = (lo+hi)>>1; if (calcSilo(m, g).tonnes <= T) hi = m; else lo = m; }
+  return hi;
+};
+
+// ---- publication des seuils (n'écrit que ce qui a changé) ----
+let SEUILS_PUB = null;           // seuils lus dans Firebase
+const _seuilEnvoye = {};         // évite qu'un même appareil republie en boucle la même valeur
+function publieSeuils(){
+  if (SEUILS_PUB===null || DEMO) return;
+  const up = {};
+  SILOS.forEach(s=>{
+    const vide = distVideDe(s), alerte = distAlerteDe(s), cur = SEUILS_PUB[s.id];
+    if (!isFinite(vide) || alerte<=0) return;
+    const cle = vide+'|'+alerte+'|'+s.type;
+    if (cur && cur.vide===vide && cur.alerte===alerte && cur.type===s.type) return;
+    if (_seuilEnvoye[s.id]===cle) return;
+    _seuilEnvoye[s.id] = cle;
+    up[s.id] = { vide, alerte, type:s.type };
+  });
+  if (Object.keys(up).length) db.ref(NOTIF_PATH+'/seuils').update(up).catch(()=>{});
+}
+db.ref(NOTIF_PATH+'/seuils').on('value', snap=>{ SEUILS_PUB = snap.val()||{}; publieSeuils(); }, ()=>{});
+db.ref(CFG_PATH).on('value', ()=>publieSeuils());   // après une modif dans Réglages
+
+// ---- choix de l'appareil ----
+const ntEl = id => document.getElementById(id);
+function notifDeviceId(){
+  try{
+    let id = localStorage.getItem('silos_device_id');
+    if(!id){ id = 'dev_'+Date.now()+'_'+Math.random().toString(36).slice(2,8); localStorage.setItem('silos_device_id', id); }
+    return id;
+  }catch(e){ return null; }
+}
+function notifLocal(){ try{ return JSON.parse(localStorage.getItem('silos_notif')||'{}')||{}; }catch(e){ return {}; } }
+function notifBell(){
+  const n = Object.keys((notifLocal().silos)||{}).length, b = ntEl('bellBtn');
+  if(!b) return;
+  b.textContent = n ? '🔔 Alertes ('+n+')' : '🔔 Alertes';
+  b.classList.toggle('on', n>0);
+}
+function notifMsg(txt, cls){ const el = ntEl('notifMsg'); if(el){ el.className = 'cfg-msg'+(cls?' '+cls:''); el.textContent = txt; } }
+function closeNotif(){ ntEl('notifModal').classList.remove('on'); }
+function notifSite(i, on){ document.querySelectorAll('#notifBody input[data-site="'+i+'"]').forEach(c=>c.checked=on); }
+
+function openNotif(){
+  ntEl('notifModal').classList.add('on');
+  const loc = notifLocal(), sel = loc.silos||{};
+  const sites = [];                                   // sites dans l'ordre de la liste SILOS
+  SILOS.forEach(s=>{ let g = sites.find(x=>x.site===s.site); if(!g){ g = {site:s.site, silos:[]}; sites.push(g); } g.silos.push(s); });
+  ntEl('notifBody').innerHTML = sites.map((g,i)=>`
+    <div class="nt-site">
+      <div class="nt-head"><span class="cfg-name">${g.site}</span>
+        <span><button class="nt-all" onclick="notifSite(${i},true)">Tout</button>
+        <button class="nt-all" onclick="notifSite(${i},false)">Aucun</button></span></div>
+      <div class="nt-list">${g.silos.slice().sort((a,b)=>(a.type==='paille'?0:1)-(b.type==='paille'?0:1)).map(s=>`
+        <label class="nt-chk"><input type="checkbox" data-silo="${s.id}" data-site="${i}" ${sel[s.id]?'checked':''}>
+          ${s.nom} <small>${TYPES[s.type].label.toLowerCase()}</small></label>`).join('')}</div>
+    </div>`).join('') + `
+    <div class="cfg-act">
+      <div class="fld"><label>Ton prénom (facultatif)</label>
+        <input id="notifNom" autocomplete="off" maxlength="30" value="${(loc.nom||'').replace(/"/g,'&quot;')}"></div>
+      <button class="btn" onclick="notifSave()">Enregistrer</button>
+    </div>
+    <div class="cfg-msg" id="notifMsg">Alerte envoyée une seule fois, quand le silo passe au niveau « À commander ». Elle se réarme après le remplissage.</div>`;
+}
+
+async function notifSave(){
+  const silos = {};
+  document.querySelectorAll('#notifBody input[data-silo]:checked').forEach(c=>{ silos[c.dataset.silo] = true; });
+  const nom = (ntEl('notifNom').value||'').trim().slice(0,30);
+  const dev = notifDeviceId();
+  if(!dev) return notifMsg('Stockage local indisponible (navigation privée ?) : impossible d’enregistrer le choix.','ko');
+  const ref = db.ref(NOTIF_PATH+'/abonnes/'+dev);
+  try{
+    if(!Object.keys(silos).length){
+      await ref.remove();
+      localStorage.setItem('silos_notif', JSON.stringify({ silos:{}, nom }));
+      notifBell();
+      return notifMsg('Aucun silo coché : alertes désactivées sur cet appareil.','ok');
+    }
+    if(!('Notification' in window) || !('serviceWorker' in navigator))
+      throw new Error('Ce navigateur ne gère pas les notifications. Sur iPhone : ajouter d’abord la page à l’écran d’accueil, puis l’ouvrir depuis l’icône.');
+    notifMsg('Activation en cours…','');
+    const perm = await Notification.requestPermission();
+    if(perm!=='granted') throw new Error('Notifications refusées. Les autoriser dans les réglages du navigateur pour ce site.');
+    // même service worker que Signalements / Messagerie, pris à côté de la page
+    const swUrl = new URL('firebase-messaging-sw.js', location.href);
+    const scope = swUrl.pathname.replace(/[^/]*$/, '');
+    let reg = await navigator.serviceWorker.getRegistration(scope);
+    if(!reg) reg = await navigator.serviceWorker.register(swUrl.pathname, { scope });
+    await navigator.serviceWorker.ready;
+    const token = await firebase.messaging().getToken({ vapidKey:FCM_VAPID_KEY, serviceWorkerRegistration:reg });
+    if(!token) throw new Error('Jeton de notification non obtenu.');
+    await ref.set({ token, silos, nom, ts:Date.now() });
+    localStorage.setItem('silos_notif', JSON.stringify({ silos, nom }));
+    notifBell();
+    notifMsg('✅ Enregistré : '+Object.keys(silos).join(', ')+'.','ok');
+  }catch(e){
+    console.error('Alertes silos :', e);
+    notifMsg('Erreur : '+(e && e.message ? e.message : e),'ko');
+  }
+}
+document.addEventListener('keydown', e=>{ if(e.key==='Escape') closeNotif(); });
+notifBell();
 
 // ---- temps réel ----
 db.ref('silos').on('value', snap=>{
