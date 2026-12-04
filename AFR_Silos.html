@@ -250,7 +250,7 @@
       <div class="stat crit"><span class="v" id="sumCrit">0</span><span class="l">À commander</span></div>
       <div class="spacer"></div>
       <button class="demo-btn" id="demoBtn" onclick="toggleDemo()">Mode démo</button>
-      <button class="gear" id="bellBtn" onclick="openNotif()" title="Être averti quand un silo est presque vide">🔔 Alertes</button>
+      <button class="gear" id="bellBtn" onclick="openNotif()" title="Être averti quand un silo passe sous 0,5 t">🔔 Alertes</button>
       <button class="gear" onclick="openCfg()" title="Calibration des silos (accès protégé)">⚙ Réglages</button>
     </div>
   </header>
@@ -1305,15 +1305,14 @@ function cfgDTop(id){
 //   silos_notif/abonnes/{appareil} = { token, silos:{ID:true}, nom, ts }
 //   silos_notif/etat/{ID}         = { bas, ts, d }          <- tenu par la Cloud Function
 // La Cloud Function notifySiloBas compare la distance brute du capteur à « alerte ».
-// alerte = distance à laquelle le silo passe sous ALERTE_TONNES (par défaut le seuil
-//          « À commander » de la page), et au plus tard à MARGE_ALERTE_CM du niveau
+// alerte = distance à laquelle le silo passe sous ALERTE_TONNES (0,5 t : le moment de
+//          fermer ce silo et d'ouvrir l'autre), et au plus tard à MARGE_ALERTE_CM du niveau
 //          « vide » de la calibration (dFond, dVide, ou hauteur totale).
 //          Une modif dans Réglages est republiée toute seule.
 const NOTIF_PATH      = 'silos_notif';
-const MARGE_ALERTE_CM = 50;      // alerte au plus tard à 50 cm du niveau « vide »
-// Tonnage qui déclenche l'alerte, par type. Mettre null pour n'utiliser que la marge
-// en cm (attention : à 50 cm du vide il ne reste que ~30 kg dans le bas du cône).
-const ALERTE_TONNES   = { paille:SEUILS.paille.crit, aliment:SEUILS.aliment.crit };
+const MARGE_ALERTE_CM = 10;      // alerte au plus tard à 10 cm du niveau « vide »
+// Tonnage qui déclenche l'alerte, par type (indépendant du seuil « À commander »).
+const ALERTE_TONNES   = { paille:0.5, aliment:0.5 };
 const FCM_VAPID_KEY   = 'BDKvTp5wRGASkvxuvgiOkdlhCDCBf-usWfaHqqsQ28MBx-BsOXC_rm0epVWr9IcgDXnSsZSnoEeKgw8qbYPGQmo';
 
 const distVideDe = s => {
@@ -1391,7 +1390,7 @@ function openNotif(){
         <input id="notifNom" autocomplete="off" maxlength="30" value="${(loc.nom||'').replace(/"/g,'&quot;')}"></div>
       <button class="btn" onclick="notifSave()">Enregistrer</button>
     </div>
-    <div class="cfg-msg" id="notifMsg">Alerte envoyée une seule fois, quand le silo passe au niveau « À commander ». Elle se réarme après le remplissage.</div>`;
+    <div class="cfg-msg" id="notifMsg">Alerte envoyée une seule fois, quand le silo passe sous ${String(ALERTE_TONNES.aliment).replace(".",",")} t (moment de fermer ce silo et d’ouvrir l’autre). Elle se réarme après le remplissage.</div>`;
 }
 
 async function notifSave(){
