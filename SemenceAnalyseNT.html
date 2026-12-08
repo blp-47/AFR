@@ -118,9 +118,6 @@ tr.tot td{background:#eef3fb}
 </header>
 <main>
   <div class="card">
-    <div class="row" style="margin-bottom:10px"><span class="lbl">Site</span>
-      <div class="seg" id="segSite"><button data-v="NT">NT2</button><button data-v="SG">SG</button></div>
-    </div>
     <div class="row" id="rowLot" style="margin-bottom:10px;display:none"><span class="lbl">Lot SG</span>
       <div class="seg" id="segLot"></div>
     </div>
@@ -145,10 +142,7 @@ tr.tot td{background:#eef3fb}
 'use strict';
 const DB='https://afr-nt2-default-rtdb.europe-west1.firebasedatabase.app/';
 const SITES={
-  NT:{label:'NT2',color:'#2563c9',nb:81,fem:new Set([1,22,39,56,73]),p:{sem:'semence',tub:'tubes',op:'operateurs',vid:'cagesVides',det:'tubesDetail'}},
-  SG:{label:'SG',color:'#d9770a',nb:72,fem:new Set([1,20,39,58]),p:{sem:'semenceSG',tub:'tubesSG',op:'operateursSG',vid:'cagesVidesSG',det:'tubesDetailSG'},
-    /* Lots de mâles de SG, par allées. À modifier ici quand un lot change d'allée. */
-    lots:[{id:'1',label:'Lot 1',al:'F',txt:'allée F',color:'#7c3aed'},{id:'2',label:'Lot 2',al:'GHIJKL',txt:'allées G à L',color:'#0f9d58'},{id:'3',label:'Lot 3',al:'ABCDE',txt:'allées A à E',color:'#d03b3b'}]}
+  NT:{label:'NT2',color:'#2563c9',nb:81,fem:new Set([1,22,39,56,73]),p:{sem:'semence',tub:'tubes',op:'operateurs',vid:'cagesVides',det:'tubesDetail'}}
 };
 /* App d'un seul site : l'autre site n'est ni chargé ni affiché (il a sa propre app). */
 const SEUL='NT';
@@ -525,7 +519,6 @@ function csv(id,name){
 }
 
 /* ---------- événements ---------- */
-$('segSite').onclick=e=>{const b=e.target.closest('button');if(b&&b.dataset.v!==SEUL)location.href='SemenceAnalyse'+b.dataset.v+'.html';};
 $('segMode').onclick=e=>{const b=e.target.closest('button');if(!b)return;if(b.dataset.v==='custom'){const[f,t]=range();S.from=f;S.to=t;}S.mode=b.dataset.v;render();};
 $('segLot').innerHTML='<button data-v="all">Tous les lots</button>'+(SITES.SG?SITES.SG.lots:[]).map(l=>'<button data-v="'+l.id+'">'+l.label+' · '+l.txt+'</button>').join('');
 $('segLot').onclick=e=>{const b=e.target.closest('button');if(b){S.lot=b.dataset.v;render();}};
