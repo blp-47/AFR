@@ -251,6 +251,12 @@ td.g, th.g { text-align: left; }
           <button class="btn" id="jSuiv" aria-label="Jour suivant">›</button>
         </div>
         <div class="kpis" id="jKpis"></div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:12px">
+          <label for="jErr"><b>Erreurs du jour</b> <span class="mut">(double tir dans une cane, tir dans le vide)</span></label>
+          <input type="number" id="jErr" min="0" step="1" inputmode="numeric" placeholder="0" style="width:90px;padding:7px 9px;border:1px solid #c9d3e2;border-radius:9px;font:inherit">
+          <button class="btn" id="jErrOk">Enregistrer</button>
+          <span class="mut" id="jErrTxt"></span>
+        </div>
       </div>
       <div class="bloc">
         <h3>Déroulé de la journée</h3>
@@ -355,6 +361,7 @@ function barresWifi(rssi) {
 // Remise à zéro du jour : pistolets_raz/<id>/<clé du bilan> garde ce que le pistolet avait compté au moment de
 // la remise à zéro ; l'appli le retire de ce que le pistolet envoie ensuite (le pistolet, lui, continue son compte).
 let raz = {};                  // pistolets_raz/<id>/<clé>
+let erreurs = {};              // pistolets_erreurs/<id>/<clé> = tirs en trop saisis à la main (retirés du nombre de canes)
 const bruts = {};              // bruts[id] = pistolets_jours/<id> tel que reçu
 function retirerRaz(j, z, cle) {
   if (!z) return j;
@@ -375,7 +382,8 @@ function retirerRaz(j, z, cle) {
   }
   return r;
 }
-const recalculer = id => { bilans[id] = Object.entries(bruts[id] || {}).map(([k, j]) => lireBilan(id, k, j || {})); };
+const recalculer = id => { bilans[id] = Object.entries(bruts[id] || {}).map(([k, j]) => lireBilan(id, k, j || {}))
+  .filter(b => b.tirs || b.ser || !(raz[id] || {})[b.cle]); };      // un bilan entièrement remis à zéro disparaît
 function lireBilan(id, cle, j) {
   j = retirerRaz(j, (raz[id] || {})[cle], cle);
   const date = j.date || cle.slice(0, 10);
@@ -389,15 +397,17 @@ function lireBilan(id, cle, j) {
     .filter(p => p.min > 0);
   const t0 = j.t0 ? j.t0 * 1000 : 0, t1 = j.t1 ? j.t1 * 1000 : 0;
   const pmin = j.pmin || 0;
-  return { id, date, bat, canes: (j.canes || 0) + (j.nd || 0), datees: j.canes || 0, nd: j.nd || 0, ser: j.ser || 0, t0, t1, heures, doses,
+  const tirs = (j.canes || 0) + (j.nd || 0);
+  const err = Math.min(tirs, Math.max(0, Math.round(Number((erreurs[id] || {})[cle]) || 0)));
+  return { id, cle, date, bat, tirs, err, canes: tirs - err, datees: j.canes || 0, nd: j.nd || 0, ser: j.ser || 0, t0, t1, heures, doses,
     pauses, pmin, np: j.np || 0, pausesConnues: j.np !== undefined, travailH: Math.max(0, (t1 - t0) / 3600000 - pmin / 60) };
 }
 // Plusieurs bilans réunis (un jour pour un bâtiment ou un pistolet)
 function reunir(liste) {
-  const r = { canes: 0, datees: 0, nd: 0, ser: 0, t0: 0, t1: 0, heures: new Array(24).fill(0), doses: {}, pauses: [], pmin: 0, np: 0,
+  const r = { tirs: 0, err: 0, canes: 0, datees: 0, nd: 0, ser: 0, t0: 0, t1: 0, heures: new Array(24).fill(0), doses: {}, pauses: [], pmin: 0, np: 0,
     pausesConnues: liste.length > 0, travailH: 0, ids: [], bats: [], n: liste.length };
   liste.forEach(b => {
-    r.canes += b.canes; r.datees += b.datees; r.nd += b.nd; r.ser += b.ser; r.pmin += b.pmin; r.np += b.np; r.travailH += b.travailH;
+    r.tirs += b.tirs; r.err += b.err; r.canes += b.canes; r.datees += b.datees; r.nd += b.nd; r.ser += b.ser; r.pmin += b.pmin; r.np += b.np; r.travailH += b.travailH;
     if (b.t0 && (!r.t0 || b.t0 < r.t0)) r.t0 = b.t0;
     if (b.t1 > r.t1) r.t1 = b.t1;
     b.heures.forEach((n, h) => r.heures[h] += n);
@@ -587,6 +597,19 @@ $('bRaz').onclick = () => {
   }
   db.ref().update(maj).catch(e => montrerErreur('Remise à zéro impossible : ' + e.message));
 };
+// ---- erreurs du jour : réparties sur les bilans du jour affiché (le plus gros d'abord) ----
+function enregistrerErreurs() {
+  if (!contexte || !db) return;
+  let n = Math.max(0, Math.round(Number($('jErr').value) || 0));
+  const cibles = bilansContexte().filter(b => b.date === jourAffiche).sort((a, b) => b.tirs - a.tirs);
+  if (!cibles.length) return;
+  const maj = {};
+  cibles.forEach(b => { const x = Math.min(n, b.tirs); n -= x; maj[`pistolets_erreurs/${b.id}/${b.cle}`] = x || null; });
+  $('jErr').blur();
+  db.ref().update(maj).catch(e => montrerErreur('Erreurs non enregistrées : ' + e.message));
+}
+$('jErrOk').onclick = enregistrerErreurs;
+$('jErr').onkeydown = e => { if (e.key === 'Enter') enregistrerErreurs(); };
 const kpiHtml = kp => kp.map(([l, v, s]) => `<div class="kpi"><div class="l">${l}</div>${String(v).startsWith('<span class="v') ? v : `<div class="v">${v}</div>`}<div class="s">${s || '&nbsp;'}</div></div>`).join('');
 const vt = t => `<span class="v t">${t}</span>`;
 
@@ -675,6 +698,9 @@ function rendreJour() {
   $('jDate').value = jourAffiche;
   $('jDate').max = cleAujourdhui;
   $('jSuiv').disabled = jourAffiche >= cleAujourdhui;
+  if (document.activeElement !== $('jErr')) $('jErr').value = j.err || '';
+  $('jErr').disabled = $('jErrOk').disabled = !j.tirs;
+  $('jErrTxt').textContent = !j.tirs ? 'aucun tir ce jour-là' : `${n0(j.tirs)} tirs − ${n0(j.err)} erreur${j.err > 1 ? 's' : ''} = ${n0(j.canes)} canes réellement inséminées`;
   $('jKpis').innerHTML = kpiHtml([
     ['Canes', n0(j.canes), j.nd ? `dont ${n0(j.nd)} sans heure` : ''],
     ['Début · fin', j.t0 ? vt(`${heureDe(j.t0)} → ${heureDe(j.t1)}`) : vt('—'), j.amplitudeH ? 'amplitude ' + dureeTxt(j.amplitudeH) : ''],
@@ -747,7 +773,7 @@ $('bExcel').onclick = () => {
   const jours = Object.keys(map).sort();
   const heuresUtiles = Array.from({ length: 24 }, (_, h) => h).filter(h => jours.some(k => map[k].heures[h]));
   const lignes = jours.map(k => { const d = map[k]; return {
-    'Date': dateCle(k), [estBat ? 'Pistolet(s)' : 'Bâtiment(s)']: quiTxt(d), 'Canes': d.canes, 'Dont sans heure': d.nd,
+    'Date': dateCle(k), [estBat ? 'Pistolet(s)' : 'Bâtiment(s)']: quiTxt(d), 'Canes': d.canes, 'Tirs': d.tirs, 'Erreurs': d.err, 'Dont sans heure': d.nd,
     'Début': d.t0 ? heureDe(d.t0) : '', 'Fin': d.t1 ? heureDe(d.t1) : '', 'Amplitude (h)': d.amplitudeH ? Math.round(d.amplitudeH * 100) / 100 : '',
     'Nb pauses': d.pausesConnues ? d.np : '', 'Pauses (min)': d.pausesConnues ? d.pmin : '',
     'Détail des pauses': d.pauses.map(p => `${heureDe(p.deb)}-${heureDe(p.deb + p.min * 60000)}`).join(' ; '),
@@ -767,8 +793,15 @@ $('bExcel').onclick = () => {
 };
 
 // ---- journal (pistolet) ----
+// une remise à zéro du jour masque aussi le journal du pistolet d'avant l'heure de la remise à zéro (même jour)
+function avantRaz(id, t) {
+  if (!t) return false;
+  const d = cleJour(new Date(t));
+  return Object.entries(raz[id] || {}).some(([cle, z]) => cle.slice(0, 10) === d && t < ((z && z.t) || 0));
+}
 function notesTriees() {
-  return Object.entries(logSel).map(([k, n]) => ({ k, ...n, t: typeof n.t === 'number' ? n.t : 0 })).sort((a, b) => b.t - a.t || (a.k < b.k ? 1 : -1));
+  const id = contexte && contexte.type === 'pistolet' ? contexte.id : '';
+  return Object.entries(logSel).map(([k, n]) => ({ k, ...n, t: typeof n.t === 'number' ? n.t : 0 })).filter(n => !avantRaz(id, n.t)).sort((a, b) => b.t - a.t || (a.k < b.k ? 1 : -1));
 }
 function texteNote(n) {
   switch (n.type) {
@@ -838,6 +871,7 @@ function suivreBilans() {
 if (db) {
   db.ref('.info/connected').on('value', s => { const on = !!s.val(); $('cnx').textContent = on ? 'en direct' : 'hors connexion'; $('cnx').classList.toggle('on', on); });
   db.ref('.info/serverTimeOffset').on('value', s => { decalageServeur = s.val() || 0; });
+  abonner('erreurs', db.ref('pistolets_erreurs'), v => { erreurs = v || {}; Object.keys(bruts).forEach(recalculer); rendreTout(); });
   abonner('raz', db.ref('pistolets_raz'), v => { raz = v || {}; Object.keys(bruts).forEach(recalculer); rendreTout(); });
   abonner('pistolets', db.ref('pistolets'), v => { pistolets = v || {}; suivreBilans(); rendreTout(); });
 }
