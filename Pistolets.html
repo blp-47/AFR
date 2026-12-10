@@ -1,0 +1,854 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#1a3a6b">
+<title>AFR Pistolets</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E%F0%9F%A6%86%3C/text%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&display=swap" rel="stylesheet">
+<style>
+:root {
+  --navy: #1a3a6b; --navy2: #24508f; --navy-clair: #e8eef8;
+  --fond: #eef2f7; --carte: #ffffff; --texte: #1c2533; --gris: #6b7686; --ligne: #e1e6ee;
+  --ok: #16a34a; --ok-fond: #e7f6ec; --warn: #d97706; --warn-fond: #fdf3e2; --err: #dc2626; --err-fond: #fdeaea;
+  --oled: #05080c; --pix: #dcefff;
+  --num: 'Barlow Condensed', 'Arial Narrow', sans-serif;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; }
+body {
+  font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  background: var(--fond); color: var(--texte); font-size: 15px; line-height: 1.35;
+  -webkit-tap-highlight-color: transparent;
+}
+button { font: inherit; color: inherit; cursor: pointer; }
+
+/* ---- en-tete ---- */
+.haut {
+  position: sticky; top: 0; z-index: 10; background: var(--navy); color: #fff;
+  padding: calc(10px + env(safe-area-inset-top)) 16px 12px; box-shadow: 0 2px 8px rgba(10, 30, 60, .25);
+}
+.haut-l { display: flex; align-items: center; gap: 10px; max-width: 1100px; margin: 0 auto; }
+.haut h1 { font-size: 19px; margin: 0; font-weight: 700; letter-spacing: .2px; }
+.haut h1 small { display: block; font-size: 12px; font-weight: 500; opacity: .75; letter-spacing: .3px; }
+.haut .logo { font-size: 26px; }
+.cnx { margin-left: auto; font-size: 12px; background: rgba(255,255,255,.14); padding: 4px 10px; border-radius: 99px; white-space: nowrap; }
+.cnx::before { content: ''; display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: #9aa6b8; margin-right: 6px; vertical-align: 0; }
+.cnx.on::before { background: #4ade80; }
+
+main { max-width: 1100px; margin: 0 auto; padding: 14px 12px 40px; }
+
+/* ---- resume du jour ---- */
+.resume { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-bottom: 14px; }
+.tuile { background: var(--carte); border-radius: 14px; padding: 10px 12px; box-shadow: 0 1px 3px rgba(20, 40, 80, .08); }
+.tuile .v { font-family: var(--num); font-weight: 700; font-size: 30px; color: var(--navy); line-height: 1.05; }
+.tuile .l { font-size: 12px; color: var(--gris); }
+.tuile .s { font-size: 12px; color: var(--gris); margin-top: 2px; }
+
+/* ---- cartes pistolets ---- */
+.cartes { display: grid; grid-template-columns: repeat(auto-fill, minmax(330px, 1fr)); gap: 12px; }
+.carte {
+  background: var(--carte); border-radius: 16px; padding: 12px; box-shadow: 0 1px 3px rgba(20, 40, 80, .08);
+  display: grid; grid-template-columns: 112px 1fr; gap: 14px; border: 1px solid transparent; cursor: pointer;
+}
+.carte:focus-visible { outline: 2px solid var(--navy2); outline-offset: 2px; }
+.carte:hover { border-color: #c9d6ea; }
+.carte .nom { font-weight: 700; font-size: 17px; color: var(--navy); display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.carte .nom small { font-weight: 500; color: var(--gris); font-size: 12px; }
+.pastille { display: inline-flex; align-items: center; gap: 5px; font-size: 12px; font-weight: 600; padding: 2px 9px; border-radius: 99px; background: #edf0f4; color: var(--gris); }
+.pastille.ok { background: var(--ok-fond); color: var(--ok); }
+.pastille.warn { background: var(--warn-fond); color: var(--warn); }
+.pastille.err { background: var(--err-fond); color: var(--err); }
+.pastille.off { background: #edf0f4; color: #7b8494; }
+.pastille .pt { width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
+.chiffre { font-family: var(--num); font-weight: 700; font-size: 40px; line-height: 1; color: var(--texte); }
+.chiffre small { display: block; font-family: system-ui, sans-serif; font-size: 12.5px; font-weight: 500; color: var(--gris); margin-top: 2px; }
+.lignes { display: grid; gap: 3px; margin-top: 6px; font-size: 13px; color: #3b4556; }
+.lignes b { font-weight: 600; color: var(--texte); }
+.mut { color: var(--gris); }
+.barres { display: inline-flex; gap: 2px; align-items: flex-end; height: 12px; vertical-align: -1px; margin-right: 3px; }
+.barres i { width: 3px; background: #c3cad5; border-radius: 1px; }
+.barres i.a { background: var(--navy2); }
+
+/* ---- replique de l'ecran du pistolet (OLED 64 x 128, portrait) ---- */
+.oled {
+  --u: 1.75px;                                   /* 1 pixel de l'ecran */
+  width: calc(64 * var(--u)); height: calc(128 * var(--u)); background: var(--oled); color: var(--pix);
+  border-radius: calc(4 * var(--u)); position: relative; overflow: hidden; flex: none;
+  box-shadow: 0 0 0 calc(3 * var(--u)) #1d2330, 0 4px 14px rgba(0, 0, 0, .25); font-family: var(--num);
+  text-shadow: 0 0 6px rgba(150, 200, 255, .35); user-select: none;
+}
+.oled.grand { --u: 2.7px; }
+.oled.eteint { filter: grayscale(1) brightness(.55); }
+.o-band {
+  position: absolute; left: 0; right: 0; top: 0; height: calc(14 * var(--u)); background: var(--pix); color: var(--oled);
+  border-radius: calc(3 * var(--u)); display: flex; align-items: center; justify-content: center; text-shadow: none;
+  font-family: system-ui, sans-serif; font-weight: 800; font-size: calc(9 * var(--u)); letter-spacing: calc(.2 * var(--u));
+}
+.o-band.wifi { padding-right: calc(15 * var(--u)); }
+.o-band svg { position: absolute; right: calc(3 * var(--u)); top: calc(4 * var(--u)); width: calc(12 * var(--u)); height: calc(8 * var(--u)); }
+.o-lbl { position: absolute; top: calc(18 * var(--u)); left: 0; right: 0; text-align: center; font-family: system-ui, sans-serif; font-size: calc(7.5 * var(--u)); letter-spacing: calc(.6 * var(--u)); }
+.o-num { position: absolute; top: calc(27 * var(--u)); left: 0; right: 0; height: calc(30 * var(--u)); display: flex; align-items: center; justify-content: center;
+  font-size: calc(var(--t) * var(--u)); font-weight: 600; line-height: 1; white-space: nowrap; }
+.o-sep { position: absolute; top: calc(60 * var(--u)); left: calc(4 * var(--u)); right: calc(4 * var(--u)); height: var(--u); background: var(--pix); }
+.o-ser { position: absolute; left: calc(3 * var(--u)); top: calc(65 * var(--u)); width: calc(20 * var(--u)); height: calc(48 * var(--u)); }
+.o-col { position: absolute; left: 0; right: 0; top: 0; height: calc(2 * var(--u)); background: var(--pix); }
+.o-corps { position: absolute; left: calc(3 * var(--u)); width: calc(14 * var(--u)); top: calc(2 * var(--u)); height: calc(36 * var(--u)); border: var(--u) solid var(--pix); border-radius: calc(2 * var(--u)); overflow: hidden; }
+.o-liq { position: absolute; left: var(--u); right: var(--u); bottom: var(--u); background: var(--pix); }
+.o-liq::before { content: ''; position: absolute; left: calc(-1 * var(--u) + 1px); right: calc(-1 * var(--u) + 1px); top: calc(-3 * var(--u)); height: calc(2 * var(--u)); background: var(--pix); }
+.o-emb { position: absolute; left: calc(8 * var(--u)); width: calc(4 * var(--u)); top: calc(38 * var(--u)); height: calc(3 * var(--u)); background: var(--pix); }
+.o-can { position: absolute; left: calc(9 * var(--u)); width: calc(2 * var(--u)); top: calc(41 * var(--u)); height: calc(5 * var(--u)); background: var(--pix); }
+.o-reste { position: absolute; left: calc(29 * var(--u)); top: calc(66 * var(--u)); font-family: system-ui, sans-serif; font-size: calc(7.5 * var(--u)); }
+.o-reste .n { font-family: var(--num); font-weight: 600; font-size: calc(21 * var(--u)); line-height: calc(22 * var(--u)); }
+.o-pill {
+  position: absolute; left: 0; right: 0; bottom: 0; height: calc(15 * var(--u)); border: var(--u) solid var(--pix); border-radius: calc(4 * var(--u));
+  display: flex; align-items: center; justify-content: center; font-family: system-ui, sans-serif; font-weight: 800; font-size: calc(8 * var(--u));
+}
+.o-pill.plein { background: var(--pix); color: var(--oled); text-shadow: none; font-weight: 600; }
+
+/* ---- detail ---- */
+.barre { display: flex; align-items: center; gap: 8px; margin-bottom: 12px; }
+.barre h2 { margin: 0; font-size: 20px; color: var(--navy); flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.btn { background: var(--carte); border: 1px solid var(--ligne); border-radius: 10px; padding: 7px 12px; font-weight: 600; color: var(--navy); }
+.btn:hover { background: var(--navy-clair); }
+.btn.plein { background: var(--navy); color: #fff; border-color: var(--navy); }
+.det-haut { display: grid; grid-template-columns: auto 1fr; gap: 18px; background: var(--carte); border-radius: 16px; padding: 16px; box-shadow: 0 1px 3px rgba(20, 40, 80, .08); align-items: start; }
+.kpis { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 10px; }
+.kpi { background: #f5f7fb; border-radius: 12px; padding: 9px 11px; }
+.kpi .l { font-size: 12px; color: var(--gris); }
+.kpi .v { font-family: var(--num); font-weight: 700; font-size: 26px; color: var(--navy); line-height: 1.1; }
+.kpi .v.t { font-family: system-ui, sans-serif; font-size: 15px; font-weight: 600; padding-top: 4px; color: var(--texte); }
+.kpi .s { font-size: 12px; color: var(--gris); }
+.onglets { display: flex; gap: 6px; margin: 16px 0 10px; background: #dfe6f0; padding: 4px; border-radius: 12px; }
+.onglets button { flex: 1; border: 0; background: transparent; padding: 8px 6px; border-radius: 9px; font-weight: 600; color: #4a5568; }
+.onglets button.actif { background: var(--carte); color: var(--navy); box-shadow: 0 1px 3px rgba(20, 40, 80, .12); }
+.bloc { background: var(--carte); border-radius: 16px; padding: 14px; box-shadow: 0 1px 3px rgba(20, 40, 80, .08); margin-bottom: 12px; }
+.bloc h3 { margin: 0 0 10px; font-size: 15px; color: var(--navy); }
+.nav-jour { display: flex; align-items: center; gap: 8px; margin-bottom: 12px; flex-wrap: wrap; }
+.nav-jour input { font: inherit; padding: 6px 8px; border: 1px solid var(--ligne); border-radius: 10px; background: #fff; color: var(--texte); }
+.nav-jour .titre { font-weight: 700; color: var(--navy); margin-right: auto; }
+.graph { position: relative; height: 230px; }
+table { width: 100%; border-collapse: collapse; font-size: 13.5px; }
+th, td { padding: 7px 6px; border-bottom: 1px solid var(--ligne); text-align: right; white-space: nowrap; }
+th { color: var(--gris); font-weight: 600; font-size: 12px; position: sticky; top: 0; background: var(--carte); }
+th:first-child, td:first-child { text-align: left; }
+tbody tr { cursor: pointer; }
+tbody tr:hover { background: #f5f8fc; }
+.table-l { overflow-x: auto; max-height: 460px; }
+.journal { list-style: none; margin: 0; padding: 0; }
+.journal li { display: flex; gap: 10px; padding: 8px 2px; border-bottom: 1px solid var(--ligne); align-items: flex-start; }
+.journal li:last-child { border-bottom: 0; }
+.journal .ic { font-size: 18px; width: 26px; text-align: center; flex: none; }
+.journal .h { font-size: 12px; color: var(--gris); white-space: nowrap; margin-left: auto; padding-left: 8px; }
+.journal .jour { background: #f3f6fa; color: var(--navy); font-weight: 700; font-size: 12.5px; padding: 6px 8px; border-radius: 8px; border: 0; margin-top: 6px; }
+.journal .puces { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 5px; }
+.journal .puces span { font-size: 11.5px; background: var(--navy-clair); color: var(--navy); border-radius: 6px; padding: 1px 6px; font-variant-numeric: tabular-nums; }
+.journal .puces span.court { background: var(--warn-fond); color: var(--warn); }
+.vide { text-align: center; color: var(--gris); padding: 26px 12px; }
+.vide .gros { font-size: 40px; }
+.choix { display: flex; gap: 6px; flex-wrap: wrap; }
+.choix button { border: 1px solid var(--ligne); background: #fff; border-radius: 99px; padding: 4px 12px; font-size: 13px; font-weight: 600; color: #4a5568; }
+.choix button.actif { background: var(--navy); border-color: var(--navy); color: #fff; }
+.entete-bloc { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 10px; flex-wrap: wrap; }
+.entete-bloc h3 { margin: 0; }
+.erreur { background: var(--err-fond); color: var(--err); padding: 10px 12px; border-radius: 12px; margin-bottom: 12px; font-size: 13.5px; }
+[hidden] { display: none !important; }
+
+@media (max-width: 560px) {
+  .haut h1 { font-size: 16px; }
+  .haut .logo { font-size: 22px; }
+  .cnx { padding: 3px 8px; }
+  main { padding: 10px 10px 30px; }
+  .resume { gap: 8px; }
+  .tuile .v { font-size: 26px; }
+  .cartes { grid-template-columns: 1fr; }
+  .carte { grid-template-columns: 100px 1fr; gap: 12px; }
+  .carte .oled { --u: 1.56px; }
+  .det-haut { grid-template-columns: 1fr; justify-items: center; }
+  .det-haut .kpis { width: 100%; grid-template-columns: repeat(2, 1fr); }
+  .oled.grand { --u: 2.3px; }
+  .kpi .v { font-size: 23px; }
+  .graph { height: 200px; }
+}
+
+/* ---- pages (pistolets / batiments) ---- */
+.pages { position: sticky; top: 0; z-index: 9; background: var(--navy2); padding: 6px 10px; display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; }
+.pages::-webkit-scrollbar { display: none; }
+.pages-l { display: flex; gap: 6px; max-width: 1100px; margin: 0 auto; width: 100%; }
+.pages button { border: 0; background: rgba(255,255,255,.12); color: #fff; border-radius: 99px; padding: 6px 14px; font-weight: 600; white-space: nowrap; font-size: 14px; }
+.pages button.actif { background: #fff; color: var(--navy); }
+.pages button .n { opacity: .75; font-weight: 500; margin-left: 5px; font-size: 12px; }
+.haut { position: static; box-shadow: none; }
+/* ---- frise de la journee ---- */
+.frise { position: relative; height: 26px; background: #eef1f6; border-radius: 8px; overflow: hidden; margin: 6px 0 4px; }
+.frise i { position: absolute; top: 0; bottom: 0; background: var(--navy2); }
+.frise i.p { background: repeating-linear-gradient(45deg, #f6c56b, #f6c56b 5px, #fbe3b3 5px, #fbe3b3 10px); }
+.frise-l { display: flex; justify-content: space-between; font-size: 12px; color: var(--gris); }
+.legende { display: flex; gap: 14px; font-size: 12px; color: var(--gris); margin-top: 6px; flex-wrap: wrap; }
+.legende span::before { content: ''; display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 5px; background: var(--navy2); vertical-align: -1px; }
+.legende span.p::before { background: #f6c56b; }
+.lpauses { list-style: none; margin: 8px 0 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px; }
+.lpauses li { background: var(--warn-fond); color: #8a4b00; border-radius: 8px; padding: 3px 9px; font-size: 13px; font-variant-numeric: tabular-nums; }
+td.g, th.g { text-align: left; }
+</style>
+</head>
+<body>
+<header class="haut">
+  <div class="haut-l">
+    <span class="logo">🦆</span>
+    <h1>Insémination · pistolets<small>AFR Élevage · suivi en direct et historique</small></h1>
+    <span class="cnx" id="cnx">connexion…</span>
+  </div>
+</header>
+<nav class="pages"><div class="pages-l" id="pages"></div></nav>
+
+<main>
+  <div class="erreur" id="erreur" hidden></div>
+
+  <section id="vueListe">
+    <div class="resume">
+      <div class="tuile"><div class="l">Canes aujourd'hui</div><div class="v" id="rCanes">–</div><div class="s" id="rCanesS">&nbsp;</div></div>
+      <div class="tuile"><div class="l">Seringues aujourd'hui</div><div class="v" id="rSer">–</div><div class="s">retours plein</div></div>
+      <div class="tuile"><div class="l">Pistolets en ligne</div><div class="v" id="rLigne">–</div><div class="s" id="rLigneS">&nbsp;</div></div>
+    </div>
+    <div class="cartes" id="cartes"></div>
+    <div class="vide" id="aucun" hidden>
+      <div class="gros">📡</div>
+      <p><b>Aucun pistolet n'a encore envoyé de données.</b><br>Allumer un pistolet près d'un WiFi enregistré dans son programme.</p>
+    </div>
+  </section>
+
+  <section id="vueDetail" hidden>
+    <div class="barre">
+      <button class="btn" id="bRetour" aria-label="Retour">←</button>
+      <h2 id="dNom"></h2>
+      <button class="btn" id="bRenommer" title="Renommer">✏️ Renommer</button>
+      <button class="btn" id="bRaz" title="Remettre à zéro le compteur du jour (faux tirs, essais)">🧹 Jour à zéro</button>
+    </div>
+    <div class="det-haut" id="dHaut">
+      <div id="dOled"></div>
+      <div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px" id="dPastilles"></div>
+        <div class="kpis" id="dKpis"></div>
+      </div>
+    </div>
+
+    <nav class="onglets">
+      <button data-ong="jour" class="actif">Jour</button>
+      <button data-ong="hist">Historique</button>
+      <button data-ong="journal" id="oJournal">Journal</button>
+    </nav>
+
+    <div id="ongJour">
+      <div class="bloc">
+        <div class="nav-jour">
+          <span class="titre" id="jTitre">Aujourd'hui</span>
+          <button class="btn" id="jPrec" aria-label="Jour précédent">‹</button>
+          <input type="date" id="jDate">
+          <button class="btn" id="jSuiv" aria-label="Jour suivant">›</button>
+        </div>
+        <div class="kpis" id="jKpis"></div>
+      </div>
+      <div class="bloc">
+        <h3>Déroulé de la journée</h3>
+        <div id="jFrise"></div>
+      </div>
+      <div class="bloc"><h3>Canes par heure</h3><div class="graph"><canvas id="gHeures"></canvas></div></div>
+      <div class="bloc" id="jJournalBloc"><h3>Journal du jour</h3><ul class="journal" id="jJournal"></ul></div>
+    </div>
+
+    <div id="ongHist" hidden>
+      <div class="bloc">
+        <div class="entete-bloc">
+          <h3>Canes par jour</h3>
+          <div class="choix" id="hPeriode">
+            <button data-n="7">7 j</button><button data-n="30" class="actif">30 j</button><button data-n="90">90 j</button>
+          </div>
+        </div>
+        <div class="kpis" id="hKpis" style="margin-bottom:12px"></div>
+        <div class="graph"><canvas id="gJours"></canvas></div>
+      </div>
+      <div class="bloc">
+        <div class="entete-bloc"><h3>Historique jour par jour</h3><button class="btn plein" id="bExcel">⬇ Excel</button></div>
+        <div class="table-l">
+          <table>
+            <thead><tr><th>Date</th><th>Canes</th><th>Début</th><th>Fin</th><th>Pauses</th><th>Travail</th><th>Cadence</th><th>Seringues</th><th id="thQui" class="g">Pistolet</th><th class="g">Doses</th></tr></thead>
+            <tbody id="hTable"></tbody>
+          </table>
+        </div>
+        <p class="mut" style="font-size:12px;margin:8px 0 0">Pause = arrêt de plus de 10 min entre deux canes. Travail = de la première à la dernière cane, pauses retirées. Cadence = canes par heure de travail.</p>
+      </div>
+    </div>
+
+    <div id="ongJournal" hidden>
+      <div class="bloc"><ul class="journal" id="lJournal"></ul></div>
+    </div>
+  </section>
+</main>
+
+<script src="https://www.gstatic.com/firebasejs/9.22.1/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/9.22.1/firebase-database-compat.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<script>
+// ===== CONFIG =====
+const firebaseConfig = {
+  apiKey: "AIzaSyCSw10bFLStcem4A_CO4IXmKeQbLH9NXsM",
+  authDomain: "afr-nt2.firebaseapp.com",
+  databaseURL: "https://afr-nt2-default-rtdb.europe-west1.firebasedatabase.app",
+  projectId: "afr-nt2",
+  storageBucket: "afr-nt2.firebasestorage.app",
+  messagingSenderId: "169851474976",
+  appId: "1:169851474976:web:be14c24366b0af024f9845"
+};
+const BATIMENTS = ['NT1', 'NV1', 'NV2', 'SG1', 'SG2'];   // une page par bâtiment (les autres bâtiments reçus s'ajoutent tout seuls)
+const EN_LIGNE_MS = 150000;        // le pistolet envoie au moins toutes les 60 s quand il a du WiFi
+const JOURS_GARDES = 400;          // bilans lus par pistolet (un par jour et par bâtiment)
+
+const ETATS = {
+  PRET: { txt: 'Prêt', ecran: 'PRÊT', cls: 'ok' },
+  VIDE: { txt: 'Seringue vide', ecran: 'VIDE', cls: 'warn', aide: 'Appui : plein' },
+  TARE: { txt: 'Tare à faire', ecran: 'TARE ?', cls: 'warn', aide: 'Tare à faire' },
+  TMC:  { txt: 'Moteur (TMC)', ecran: 'TMC !', cls: 'err', aide: 'Vérifier TMC' }
+};
+const ERREURS = { 1: 'TMC ne répond pas', 2: 'alimentation moteur faible', 3: 'moteur coupé (court-circuit)' };
+
+// ===== OUTILS =====
+const $ = id => document.getElementById(id);
+const nf = new Intl.NumberFormat('fr-FR');
+const n0 = v => nf.format(Math.round(v || 0));
+const ml = v => (v || 0).toLocaleString('fr-FR', { minimumFractionDigits: 3, maximumFractionDigits: 3 }) + ' ml';
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const deux = n => String(n).padStart(2, '0');
+const cleJour = d => `${d.getFullYear()}-${deux(d.getMonth() + 1)}-${deux(d.getDate())}`;
+const dateCle = k => { const [a, m, j] = k.split('-').map(Number); return new Date(a, m - 1, j); };
+const decaler = (k, n) => { const d = dateCle(k); d.setDate(d.getDate() + n); return cleJour(d); };
+const heureDe = ms => { const d = new Date(ms); return `${deux(d.getHours())}:${deux(d.getMinutes())}`; };
+const maj1 = s => s.charAt(0).toUpperCase() + s.slice(1);
+const jourLong = k => maj1(dateCle(k).toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' }));
+const jourCourt = k => dateCle(k).toLocaleDateString('fr-FR', { weekday: 'short', day: '2-digit', month: '2-digit' });
+const dureeTxt = h => h > 0 ? `${Math.floor(h + 1e-9)} h ${deux(Math.round((h % 1) * 60) % 60)}` : '—';
+const minTxt = m => m >= 60 ? `${Math.floor(m / 60)} h ${deux(m % 60)}` : `${m} min`;
+let decalageServeur = 0;
+const maintenant = () => Date.now() + decalageServeur;
+function ilya(ms) {
+  if (!ms) return 'jamais';
+  const s = Math.max(0, Math.round((maintenant() - ms) / 1000));
+  if (s < 45) return "à l'instant";
+  if (s < 3600) return `il y a ${Math.round(s / 60)} min`;
+  if (s < 86400) return `il y a ${Math.floor(s / 3600)} h ${deux(Math.round(s % 3600 / 60) % 60)}`;
+  const d = new Date(ms);
+  return `le ${deux(d.getDate())}/${deux(d.getMonth() + 1)} à ${heureDe(ms)}`;
+}
+const enLigne = p => !!p.vu && maintenant() - p.vu < EN_LIGNE_MS;
+const nomDe = id => (pistolets[id] && pistolets[id].nom) || `Pistolet ${id}`;
+function barresWifi(rssi) {
+  const n = rssi >= -60 ? 4 : rssi >= -70 ? 3 : rssi >= -80 ? 2 : 1;
+  return `<span class="barres">${[4, 7, 10, 13].map((h, i) => `<i class="${i < n ? 'a' : ''}" style="height:${h}px"></i>`).join('')}</span>`;
+}
+
+// ===== BILANS =====
+// Un bilan brut = un pistolet, un jour, un bâtiment (clé "AAAA-MM-JJ_BAT" ; anciennes clés "AAAA-MM-JJ" sans bâtiment)
+// Remise à zéro du jour : pistolets_raz/<id>/<clé du bilan> garde ce que le pistolet avait compté au moment de
+// la remise à zéro ; l'appli le retire de ce que le pistolet envoie ensuite (le pistolet, lui, continue son compte).
+let raz = {};                  // pistolets_raz/<id>/<clé>
+const bruts = {};              // bruts[id] = pistolets_jours/<id> tel que reçu
+function retirerRaz(j, z, cle) {
+  if (!z) return j;
+  const tot = o => (o.canes || 0) + (o.nd || 0);
+  if (tot(j) < tot(z)) return j;                       // le pistolet a lui-même été remis à zéro depuis
+  const moins = (a, b) => { const r = {}; Object.entries(a || {}).forEach(([k, n]) => { const v = n - ((b || {})[k] || 0); if (v > 0) r[k] = v; }); return r; };
+  const r = Object.assign({}, j, { canes: Math.max(0, (j.canes || 0) - (z.canes || 0)), nd: Math.max(0, (j.nd || 0) - (z.nd || 0)),
+    ser: Math.max(0, (j.ser || 0) - (z.ser || 0)), h: moins(j.h, z.h), doses: moins(j.doses, z.doses) });
+  if ((j.t1 || 0) > (z.t1 || 0)) r.t0 = Math.max(j.t0 || 0, Math.min(Math.floor((z.t || 0) / 1000), j.t1));
+  else { r.t0 = 0; r.t1 = 0; }
+  if (j.np !== undefined) {
+    const minuit = dateCle(j.date || cle.slice(0, 10)).getTime();
+    const toutes = String(j.pauses || '').split(';').filter(Boolean);
+    const gardees = toutes.filter(x => minuit + Number(x.split(':')[0]) * 60000 >= (z.t || 0));
+    r.pauses = gardees.join(';');
+    if (toutes.length === j.np) { r.np = gardees.length; r.pmin = gardees.reduce((a, x) => a + (Number(x.split(':')[1]) || 0), 0); }
+    else { r.np = Math.max(0, (j.np || 0) - (z.np || 0)); r.pmin = Math.max(0, (j.pmin || 0) - (z.pmin || 0)); }
+  }
+  return r;
+}
+const recalculer = id => { bilans[id] = Object.entries(bruts[id] || {}).map(([k, j]) => lireBilan(id, k, j || {})); };
+function lireBilan(id, cle, j) {
+  j = retirerRaz(j, (raz[id] || {})[cle], cle);
+  const date = j.date || cle.slice(0, 10);
+  const bat = j.bat || (cle.length > 11 ? cle.slice(11) : '');
+  const heures = new Array(24).fill(0);
+  Object.entries(j.h || {}).forEach(([k, n]) => { const h = parseInt(k.slice(1), 10); if (h >= 0 && h < 24) heures[h] = n; });
+  const doses = {};
+  Object.entries(j.doses || {}).forEach(([k, n]) => { const u = parseInt(k.slice(1), 10); if (!isNaN(u)) doses[u] = n; });
+  const minuit = dateCle(date).getTime();
+  const pauses = String(j.pauses || '').split(';').filter(Boolean).map(s => { const [d, m] = s.split(':').map(Number); return { deb: minuit + d * 60000, min: m, id }; })
+    .filter(p => p.min > 0);
+  const t0 = j.t0 ? j.t0 * 1000 : 0, t1 = j.t1 ? j.t1 * 1000 : 0;
+  const pmin = j.pmin || 0;
+  return { id, date, bat, canes: (j.canes || 0) + (j.nd || 0), datees: j.canes || 0, nd: j.nd || 0, ser: j.ser || 0, t0, t1, heures, doses,
+    pauses, pmin, np: j.np || 0, pausesConnues: j.np !== undefined, travailH: Math.max(0, (t1 - t0) / 3600000 - pmin / 60) };
+}
+// Plusieurs bilans réunis (un jour pour un bâtiment ou un pistolet)
+function reunir(liste) {
+  const r = { canes: 0, datees: 0, nd: 0, ser: 0, t0: 0, t1: 0, heures: new Array(24).fill(0), doses: {}, pauses: [], pmin: 0, np: 0,
+    pausesConnues: liste.length > 0, travailH: 0, ids: [], bats: [], n: liste.length };
+  liste.forEach(b => {
+    r.canes += b.canes; r.datees += b.datees; r.nd += b.nd; r.ser += b.ser; r.pmin += b.pmin; r.np += b.np; r.travailH += b.travailH;
+    if (b.t0 && (!r.t0 || b.t0 < r.t0)) r.t0 = b.t0;
+    if (b.t1 > r.t1) r.t1 = b.t1;
+    b.heures.forEach((n, h) => r.heures[h] += n);
+    Object.entries(b.doses).forEach(([u, n]) => r.doses[u] = (r.doses[u] || 0) + n);
+    r.pauses.push(...b.pauses);
+    if (!b.pausesConnues) r.pausesConnues = false;
+    if (!r.ids.includes(b.id)) r.ids.push(b.id);
+    if (b.bat && !r.bats.includes(b.bat)) r.bats.push(b.bat);
+  });
+  r.pauses.sort((a, b) => a.deb - b.deb);
+  r.amplitudeH = r.t0 && r.t1 ? (r.t1 - r.t0) / 3600000 : 0;
+  r.cadence = r.travailH >= 1 / 6 ? r.datees / r.travailH : null;
+  r.dosesL = Object.entries(r.doses).map(([u, n]) => ({ ml: u / 1000, n })).sort((a, b) => b.n - a.n);
+  return r;
+}
+const dosesTxt = l => l.length ? l.map(d => `${ml(d.ml)} × ${n0(d.n)}`).join(' · ') : '—';
+const pausesTxt = r => !r.n ? '—' : !r.pausesConnues ? 'n. c.' : r.np ? `${r.np} · ${minTxt(r.pmin)}` : 'aucune';
+const quiTxt = r => contexte && contexte.type === 'bat' ? r.ids.map(nomDe).join(', ') : (r.bats.join(', ') || '—');
+
+// ===== REPLIQUE DE L'ECRAN =====
+function ecranHtml(p, grand) {
+  const e = ETATS[p.etat] || ETATS.TARE;
+  const wifi = enLigne(p);
+  const canes = p.canes ?? 0;
+  const frac = p.seringue_ml ? Math.max(0, Math.min(1, (p.restantes || 0) * (p.dose_ml || 0) / p.seringue_ml)) : 0;
+  const bas = e.aide && p.etat !== 'PRET'
+    ? `<div class="o-pill plein">${esc(e.aide)}</div>`
+    : `<div class="o-pill">${(p.dose_ml || 0).toLocaleString('fr-FR', { minimumFractionDigits: 3, maximumFractionDigits: 3 })} ml</div>`;
+  const svgWifi = `<svg viewBox="0 0 13 8"><path d="M6.5 7.6a.9.9 0 1 1 0-1.8.9.9 0 0 1 0 1.8ZM3.4 5.1a4.4 4.4 0 0 1 6.2 0M.6 2.6a8.4 8.4 0 0 1 11.8 0" fill="none" stroke="#05080c" stroke-width="1.3" stroke-linecap="round"/></svg>`;
+  return `<div class="oled${grand ? ' grand' : ''}${wifi ? '' : ' eteint'}" aria-label="Écran du pistolet">
+    <div class="o-band${wifi ? ' wifi' : ''}">${esc(e.ecran)}${wifi ? svgWifi : ''}</div>
+    <div class="o-lbl">${p.bat ? esc(p.bat) + ' ' : ''}CANES</div>
+    <div class="o-num" style="--t:${Math.min(30, 60 / (String(canes).length * 0.62)).toFixed(1)}">${canes}</div>
+    <div class="o-sep"></div>
+    <div class="o-ser"><div class="o-col"></div><div class="o-corps"><div class="o-liq" style="height:calc(${(frac * 30).toFixed(2)} * var(--u))"></div></div><div class="o-emb"></div><div class="o-can"></div></div>
+    <div class="o-reste">RESTE<div class="n">${p.restantes ?? 0}</div>doses</div>
+    ${bas}
+  </div>`;
+}
+
+// ===== FIREBASE =====
+let db = null;
+try { firebase.initializeApp(firebaseConfig); db = firebase.database(); }
+catch (e) { montrerErreur('Firebase ne se charge pas : ' + e.message); }
+function montrerErreur(t) { const el = $('erreur'); el.textContent = t; el.hidden = false; }
+const abos = {};
+function abonner(nom, ref, cb) {
+  desabonner(nom);
+  const f = s => cb(s.val());
+  ref.on('value', f, err => montrerErreur(`Lecture refusée (${nom}) : ${err.message}`));
+  abos[nom] = () => ref.off('value', f);
+}
+function desabonner(nom) { if (abos[nom]) { abos[nom](); delete abos[nom]; } }
+
+// ===== ETAT =====
+let pistolets = {};            // pistolets/<id>
+const bilans = {};             // bilans[id] = liste des bilans du pistolet
+let cleAujourdhui = cleJour(new Date());
+let contexte = null;           // null = liste ; {type:'pistolet', id} ; {type:'bat', bat}
+let logSel = {};
+let jourAffiche = cleAujourdhui;
+let periode = 30;
+let ongletActif = 'jour';
+const graphes = {};
+
+const tousBilans = () => Object.values(bilans).flat();
+const batsConnus = () => { const l = BATIMENTS.slice(); tousBilans().forEach(b => { if (b.bat && !l.includes(b.bat)) l.push(b.bat); }); return l; };
+function bilansContexte() {
+  if (!contexte) return [];
+  return contexte.type === 'bat' ? tousBilans().filter(b => b.bat === contexte.bat) : (bilans[contexte.id] || []);
+}
+function parDate(liste) {      // { date: bilan réuni }
+  const g = {};
+  liste.forEach(b => (g[b.date] = g[b.date] || []).push(b));
+  const r = {};
+  Object.keys(g).forEach(d => r[d] = reunir(g[d]));
+  return r;
+}
+const jourDe = (map, k) => map[k] || reunir([]);
+
+// ===== PAGES =====
+function rendrePages() {
+  const auj = {};
+  tousBilans().filter(b => b.date === cleAujourdhui).forEach(b => auj[b.bat] = (auj[b.bat] || 0) + b.canes);
+  const actif = !contexte ? '' : contexte.type === 'bat' ? 'b/' + contexte.bat : '';
+  $('pages').innerHTML = `<button data-p="" class="${!contexte || contexte.type === 'pistolet' ? 'actif' : ''}">Pistolets</button>` +
+    batsConnus().map(b => `<button data-p="b/${esc(b)}" class="${actif === 'b/' + b ? 'actif' : ''}">${esc(b)}${auj[b] ? `<span class="n">${n0(auj[b])}</span>` : ''}</button>`).join('');
+}
+$('pages').addEventListener('click', e => { const b = e.target.closest('button'); if (b) aller(b.dataset.p); });
+function aller(h) { if (location.hash.slice(1) !== h) history.pushState(null, '', h ? '#' + h : location.pathname + location.search); appliquerHash(); }
+function appliquerHash() {
+  const h = decodeURIComponent(location.hash.slice(1));
+  const [t, v] = [h.slice(0, 1), h.slice(2)];
+  const nouveau = t === 'b' && v ? { type: 'bat', bat: v } : t === 'p' && v ? { type: 'pistolet', id: v } : null;
+  const change = JSON.stringify(nouveau) !== JSON.stringify(contexte);
+  contexte = nouveau;
+  desabonner('log'); logSel = {};
+  if (contexte && contexte.type === 'pistolet')
+    abonner('log', db.ref(`pistolets_log/${contexte.id}`).orderByKey().limitToLast(400), v => { logSel = v || {}; rendreOnglet(); });
+  if (change) { jourAffiche = cleAujourdhui; window.scrollTo(0, 0); if (ongletActif === 'journal' && (!contexte || contexte.type !== 'pistolet')) choisirOnglet('jour'); }
+  rendreTout();
+}
+window.addEventListener('popstate', appliquerHash);
+$('bRetour').onclick = () => aller('');
+
+function rendreTout() {
+  rendrePages();
+  $('vueListe').hidden = !!contexte;
+  $('vueDetail').hidden = !contexte;
+  if (!contexte) rendreListe(); else { rendreDetailHaut(); rendreOnglet(); }
+}
+
+// ===== LISTE DES PISTOLETS =====
+function rendreListe() {
+  const ids = Object.keys(pistolets).sort((a, b) => nomDe(a).localeCompare(nomDe(b), 'fr', { numeric: true }));
+  $('aucun').hidden = ids.length > 0;
+  let tot = 0, ser = 0, nd = 0, ligne = 0;
+  $('cartes').innerHTML = ids.map(id => {
+    const p = pistolets[id] || {};
+    const j = reunir((bilans[id] || []).filter(b => b.date === cleAujourdhui));
+    tot += j.canes; ser += j.ser; nd += j.nd;
+    const on = enLigne(p);
+    if (on) ligne++;
+    const e = ETATS[p.etat];
+    const etat = !p.vu ? '' : on
+      ? `<span class="pastille ${e ? e.cls : ''}"><span class="pt"></span>${esc(e ? e.txt : p.etat)}</span>`
+      : `<span class="pastille off"><span class="pt"></span>Hors ligne</span>`;
+    return `<div class="carte" role="button" tabindex="0" data-id="${esc(id)}">
+      ${ecranHtml(p, false)}
+      <div style="min-width:0">
+        <div class="nom">${esc(nomDe(id))} ${p.nom ? `<small>${esc(id)}</small>` : ''}</div>
+        <div style="margin:4px 0 2px;display:flex;gap:5px;flex-wrap:wrap">${etat}${p.bat ? `<span class="pastille">🏠 ${esc(p.bat)}</span>` : ''}</div>
+        <div class="chiffre">${n0(j.canes)}<small>canes aujourd'hui</small></div>
+        <div class="lignes">
+          <div>Cadence <b>${j.cadence ? n0(j.cadence) + '/h' : '—'}</b> · pauses <b>${j.n ? pausesTxt(j) : '—'}</b></div>
+          <div>Seringues <b>${j.ser}</b> · dose <b>${ml(p.dose_ml)}</b></div>
+          <div class="mut">${on ? `${barresWifi(p.rssi)}${esc(p.wifi || 'WiFi')} · ` : ''}${p.vu ? 'vu ' + ilya(p.vu) : 'jamais vu'}</div>
+        </div>
+      </div>
+    </div>`;
+  }).join('');
+  $('rCanes').textContent = ids.length ? n0(tot) : '–';
+  $('rCanesS').textContent = nd ? `dont ${n0(nd)} sans heure` : ' ';
+  $('rSer').textContent = ids.length ? n0(ser) : '–';
+  $('rLigne').textContent = ids.length ? `${ligne} / ${ids.length}` : '–';
+  $('rLigneS').textContent = ids.length ? (ligne ? 'connectés au WiFi' : 'aucun connecté') : ' ';
+}
+$('cartes').addEventListener('click', e => { const c = e.target.closest('.carte'); if (c) aller('p/' + c.dataset.id); });
+$('cartes').addEventListener('keydown', e => {
+  const c = e.target.closest('.carte');
+  if (c && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); aller('p/' + c.dataset.id); }
+});
+
+// ===== DETAIL (un pistolet ou un bâtiment) =====
+$('bRenommer').onclick = () => {
+  if (!contexte || contexte.type !== 'pistolet') return;
+  const id = contexte.id;
+  const nom = prompt(`Nom affiché pour le pistolet ${id} :`, nomDe(id));
+  if (nom === null) return;
+  db.ref(`pistolets/${id}/nom`).set(nom.trim() || null).catch(e => montrerErreur('Renommage impossible : ' + e.message));
+};
+// ---- remise à zéro du jour (bâtiment : tous ses pistolets ; pistolet : tous ses bâtiments du jour) ----
+function ciblesRaz() {
+  if (!contexte) return [];
+  const l = [];
+  (contexte.type === 'bat' ? Object.keys(bruts) : [contexte.id]).forEach(id => Object.entries(bruts[id] || {}).forEach(([cle, j]) => {
+    j = j || {};
+    const date = j.date || cle.slice(0, 10), bat = j.bat || (cle.length > 11 ? cle.slice(11) : '');
+    if (date === cleAujourdhui && (contexte.type !== 'bat' || bat === contexte.bat)) l.push([id, cle, j]);
+  }));
+  return l;
+}
+const razAnnulable = () => ciblesRaz().some(([id, cle]) => (raz[id] || {})[cle]) && !jourDe(parDate(bilansContexte()), cleAujourdhui).canes;
+$('bRaz').onclick = () => {
+  if (!contexte || !db) return;
+  const cibles = ciblesRaz(), ou = contexte.type === 'bat' ? `le bâtiment ${contexte.bat}` : nomDe(contexte.id);
+  const maj = {};
+  if (razAnnulable()) {
+    if (!confirm(`Annuler la remise à zéro d'aujourd'hui pour ${ou} ?\nLes canes retirées reviennent dans le compteur.`)) return;
+    cibles.forEach(([id, cle]) => maj[`pistolets_raz/${id}/${cle}`] = null);
+  } else {
+    if (!cibles.length) { alert(`Rien à remettre à zéro : aucun pistolet n'a compté aujourd'hui pour ${ou}.`); return; }
+    const n = jourDe(parDate(bilansContexte()), cleAujourdhui).canes;
+    if (!confirm(`Remettre à zéro le compteur d'aujourd'hui pour ${ou} ?\n${n0(n)} canes déjà comptées seront retirées (faux tirs, essais). Le comptage repart de zéro.`)) return;
+    cibles.forEach(([id, cle, j]) => maj[`pistolets_raz/${id}/${cle}`] = { t: firebase.database.ServerValue.TIMESTAMP, canes: j.canes || 0, nd: j.nd || 0,
+      ser: j.ser || 0, h: j.h || null, doses: j.doses || null, t1: j.t1 || 0, np: j.np || 0, pmin: j.pmin || 0 });
+  }
+  db.ref().update(maj).catch(e => montrerErreur('Remise à zéro impossible : ' + e.message));
+};
+const kpiHtml = kp => kp.map(([l, v, s]) => `<div class="kpi"><div class="l">${l}</div>${String(v).startsWith('<span class="v') ? v : `<div class="v">${v}</div>`}<div class="s">${s || '&nbsp;'}</div></div>`).join('');
+const vt = t => `<span class="v t">${t}</span>`;
+
+function rendreDetailHaut() {
+  if (!contexte) return;
+  const estBat = contexte.type === 'bat';
+  $('bRenommer').hidden = estBat;
+  $('bRaz').textContent = razAnnulable() ? '↩ Annuler la remise à zéro' : '🧹 Jour à zéro';
+  $('oJournal').hidden = estBat;
+  $('thQui').textContent = estBat ? 'Pistolet' : 'Bâtiment';
+  const j = jourDe(parDate(bilansContexte()), cleAujourdhui);
+  if (estBat) {
+    $('dNom').textContent = `Bâtiment ${contexte.bat}`;
+    $('dOled').innerHTML = '';
+    const ici = Object.keys(pistolets).filter(id => pistolets[id].bat === contexte.bat && enLigne(pistolets[id]));
+    $('dPastilles').innerHTML = ici.length
+      ? ici.map(id => `<span class="pastille ok"><span class="pt"></span>${esc(nomDe(id))} en ligne</span>`).join('')
+      : `<span class="pastille off"><span class="pt"></span>Aucun pistolet en ligne dans ce bâtiment</span>`;
+    $('dKpis').innerHTML = kpiHtml([
+      ["Canes aujourd'hui", n0(j.canes), j.nd ? `dont ${n0(j.nd)} sans heure` : ''],
+      ['Début · fin', j.t0 ? vt(`${heureDe(j.t0)} → ${heureDe(j.t1)}`) : vt('—'), j.amplitudeH ? 'amplitude ' + dureeTxt(j.amplitudeH) : ''],
+      ['Pauses', vt(pausesTxt(j)), 'arrêts de plus de 10 min'],
+      ['Cadence', j.cadence ? n0(j.cadence) : '—', 'canes par heure de travail'],
+      ['Seringues', n0(j.ser), 'retours plein']
+    ]);
+    return;
+  }
+  const p = pistolets[contexte.id] || {};
+  $('dNom').textContent = nomDe(contexte.id);
+  $('dOled').innerHTML = ecranHtml(p, true);
+  const on = enLigne(p), e = ETATS[p.etat];
+  $('dPastilles').innerHTML =
+    (on ? `<span class="pastille ok"><span class="pt"></span>En ligne</span>` : `<span class="pastille off"><span class="pt"></span>Hors ligne</span>`) +
+    (e ? `<span class="pastille ${e.cls}">${esc(e.txt)}</span>` : '') + (p.bat ? `<span class="pastille">🏠 ${esc(p.bat)}</span>` : '') +
+    `<span class="pastille">${p.vu ? 'vu ' + ilya(p.vu) : 'jamais vu'}</span>`;
+  $('dKpis').innerHTML = kpiHtml([
+    ["Canes aujourd'hui", n0(j.canes), j.nd ? `dont ${n0(j.nd)} sans heure` : (j.cadence ? `≈ ${n0(j.cadence)} canes/h` : '')],
+    ["Seringues aujourd'hui", n0(j.ser), 'retours plein'],
+    ['Compteur du pistolet', n0(p.canes), 'remis à 0 depuis les réglages'],
+    ['Total du pistolet', n0(p.total), 'depuis la mise en service'],
+    ['Dose réglée', ml(p.dose_ml), `seringue ${(p.seringue_ml || 0).toLocaleString('fr-FR')} ml`],
+    ['Reste dans la seringue', `${p.restantes ?? '—'}`, 'doses'],
+    ['WiFi', p.wifi ? vt(barresWifi(p.rssi) + esc(p.wifi)) : vt('—'), p.rssi ? `${p.rssi} dBm` : ''],
+    ['Programme', vt('v' + esc(p.fw || '?')), p.ip ? esc(p.ip) : '']
+  ]);
+}
+
+// onglets
+function choisirOnglet(o) {
+  ongletActif = o;
+  document.querySelectorAll('.onglets button').forEach(x => x.classList.toggle('actif', x.dataset.ong === o));
+  rendreOnglet();
+}
+document.querySelectorAll('.onglets button').forEach(b => b.onclick = () => choisirOnglet(b.dataset.ong));
+function rendreOnglet() {
+  if (!contexte) return;
+  $('ongJour').hidden = ongletActif !== 'jour';
+  $('ongHist').hidden = ongletActif !== 'hist';
+  $('ongJournal').hidden = ongletActif !== 'journal';
+  if (ongletActif === 'jour') rendreJour();
+  else if (ongletActif === 'hist') rendreHistorique();
+  else rendreJournal($('lJournal'), notesTriees());
+}
+
+// ---- jour ----
+$('jPrec').onclick = () => { jourAffiche = decaler(jourAffiche, -1); rendreJour(); };
+$('jSuiv').onclick = () => { if (jourAffiche < cleAujourdhui) { jourAffiche = decaler(jourAffiche, 1); rendreJour(); } };
+$('jDate').onchange = e => { if (e.target.value) { jourAffiche = e.target.value > cleAujourdhui ? cleAujourdhui : e.target.value; rendreJour(); } };
+
+function friseHtml(j) {
+  if (!j.t0 || !j.t1 || j.t1 <= j.t0) return `<p class="mut" style="margin:0">Pas d'insémination ce jour-là.</p>`;
+  const d = j.t1 - j.t0, pc = t => Math.max(0, Math.min(100, (t - j.t0) / d * 100));
+  const seg = j.n === 1 ? j.pauses.map(p => `<i class="p" style="left:${pc(p.deb)}%;width:${Math.max(0.6, pc(p.deb + p.min * 60000) - pc(p.deb))}%" title="Pause ${heureDe(p.deb)} → ${heureDe(p.deb + p.min * 60000)}"></i>`).join('') : '';
+  const liste = j.pauses.map(p => `<li>⏸ ${heureDe(p.deb)} → ${heureDe(p.deb + p.min * 60000)} · <b>${minTxt(p.min)}</b>${j.ids.length > 1 ? ' · ' + esc(nomDe(p.id)) : ''}</li>`).join('');
+  const autres = j.np - j.pauses.length;
+  return `<div class="frise"><i style="left:0;width:100%"></i>${seg}</div>
+    <div class="frise-l"><span>${heureDe(j.t0)}</span><span>${heureDe(j.t1)}</span></div>
+    <div class="legende"><span>Insémination · ${dureeTxt(j.travailH)}</span>${j.pausesConnues ? `<span class="p">Pauses · ${j.np ? minTxt(j.pmin) : 'aucune'}</span>` : ''}</div>
+    ${!j.pausesConnues ? `<p class="mut" style="font-size:12.5px;margin:8px 0 0">Pauses non connues pour ce jour (programme du pistolet antérieur à la v1.5).</p>` : ''}
+    ${liste ? `<ul class="lpauses">${liste}${autres > 0 ? `<li>+ ${autres} autre${autres > 1 ? 's' : ''}</li>` : ''}</ul>` : ''}`;
+}
+
+function rendreJour() {
+  const j = jourDe(parDate(bilansContexte()), jourAffiche);
+  $('jTitre').textContent = jourAffiche === cleAujourdhui ? "Aujourd'hui" : jourAffiche === decaler(cleAujourdhui, -1) ? 'Hier' : jourLong(jourAffiche);
+  $('jDate').value = jourAffiche;
+  $('jDate').max = cleAujourdhui;
+  $('jSuiv').disabled = jourAffiche >= cleAujourdhui;
+  $('jKpis').innerHTML = kpiHtml([
+    ['Canes', n0(j.canes), j.nd ? `dont ${n0(j.nd)} sans heure` : ''],
+    ['Début · fin', j.t0 ? vt(`${heureDe(j.t0)} → ${heureDe(j.t1)}`) : vt('—'), j.amplitudeH ? 'amplitude ' + dureeTxt(j.amplitudeH) : ''],
+    ['Pauses', vt(pausesTxt(j)), 'arrêts de plus de 10 min'],
+    ['Temps de travail', vt(j.n ? dureeTxt(j.travailH) : '—'), 'pauses retirées'],
+    ['Cadence', j.cadence ? n0(j.cadence) : '—', 'canes par heure de travail'],
+    ['Seringues', n0(j.ser), j.ser ? `≈ ${n0(j.canes / j.ser)} canes par seringue` : 'retours plein'],
+    ['Doses utilisées', vt(esc(dosesTxt(j.dosesL))), ''],
+    [contexte.type === 'bat' ? 'Pistolets' : 'Bâtiments', vt(esc(j.n ? quiTxt(j) : '—')), '']
+  ]);
+  $('jFrise').innerHTML = friseHtml(j);
+  let h0 = 6, h1 = 14;
+  j.heures.forEach((n, h) => { if (n) { h0 = Math.min(h0, h); h1 = Math.max(h1, h); } });
+  const lab = [], val = [];
+  for (let h = h0; h <= h1; h++) { lab.push(`${h} h`); val.push(j.heures[h]); }
+  graphe('gHeures', lab, [{ label: 'Canes', data: val, backgroundColor: '#24508f', borderRadius: 5, maxBarThickness: 34 }]);
+  const estP = contexte.type === 'pistolet';
+  $('jJournalBloc').hidden = !estP;
+  if (estP) rendreJournal($('jJournal'), notesTriees().filter(n => n.t && cleJour(new Date(n.t)) === jourAffiche), true);
+}
+
+// ---- historique ----
+$('hPeriode').addEventListener('click', e => {
+  const b = e.target.closest('button');
+  if (!b) return;
+  periode = +b.dataset.n;
+  $('hPeriode').querySelectorAll('button').forEach(x => x.classList.toggle('actif', x === b));
+  rendreHistorique();
+});
+
+function rendreHistorique() {
+  const map = parDate(bilansContexte());
+  const liste = [];
+  for (let i = periode - 1; i >= 0; i--) { const k = decaler(cleAujourdhui, -i); liste.push({ k, ...jourDe(map, k) }); }
+  const actifs = liste.filter(d => d.canes > 0);
+  const tot = actifs.reduce((s, d) => s + d.canes, 0), ser = actifs.reduce((s, d) => s + d.ser, 0);
+  const travail = actifs.reduce((s, d) => s + d.travailH, 0), datees = actifs.reduce((s, d) => s + d.datees, 0);
+  const pmin = actifs.reduce((s, d) => s + d.pmin, 0);
+  $('hKpis').innerHTML = kpiHtml([
+    ['Canes sur la période', n0(tot), `${actifs.length} jour${actifs.length > 1 ? 's' : ''} d'insémination`],
+    ['Moyenne par jour', actifs.length ? n0(tot / actifs.length) : '—', 'canes par jour travaillé'],
+    ['Cadence moyenne', travail >= 1 / 6 ? n0(datees / travail) : '—', 'canes par heure de travail'],
+    ['Temps de travail', vt(dureeTxt(travail)), actifs.length ? `≈ ${dureeTxt(travail / actifs.length)} par jour` : ''],
+    ['Pauses', vt(actifs.length ? minTxt(pmin) : '—'), actifs.length ? `≈ ${minTxt(Math.round(pmin / actifs.length))} par jour` : ''],
+    ['Seringues', n0(ser), ser ? `≈ ${n0(tot / ser)} canes par seringue` : '']
+  ]);
+  graphe('gJours', liste.map(d => jourCourt(d.k)), [
+    { label: 'Canes (heure connue)', data: liste.map(d => d.datees), backgroundColor: '#24508f', borderRadius: 4, maxBarThickness: 26, stack: 'c' },
+    { label: 'Sans heure', data: liste.map(d => d.nd), backgroundColor: '#9db4d8', borderRadius: 4, maxBarThickness: 26, stack: 'c' }
+  ], liste.some(d => d.nd));
+  const lignes = Object.keys(map).sort().reverse();
+  $('hTable').innerHTML = lignes.length ? lignes.map(k => { const d = map[k]; return `<tr data-k="${k}">
+      <td>${jourCourt(k)}</td><td><b>${n0(d.canes)}</b>${d.nd ? ` <span class="mut">(${n0(d.nd)} s. h.)</span>` : ''}</td>
+      <td>${d.t0 ? heureDe(d.t0) : '—'}</td><td>${d.t1 ? heureDe(d.t1) : '—'}</td><td>${pausesTxt(d)}</td><td>${dureeTxt(d.travailH)}</td>
+      <td>${d.cadence ? n0(d.cadence) + '/h' : '—'}</td><td>${n0(d.ser)}</td><td class="g">${esc(quiTxt(d))}</td><td class="g">${esc(dosesTxt(d.dosesL))}</td></tr>`; }).join('')
+    : `<tr><td colspan="10" class="vide">Pas encore de bilan ici.</td></tr>`;
+}
+$('hTable').addEventListener('click', e => {
+  const tr = e.target.closest('tr[data-k]');
+  if (!tr) return;
+  jourAffiche = tr.dataset.k;
+  choisirOnglet('jour');
+  window.scrollTo(0, 0);
+});
+
+$('bExcel').onclick = () => {
+  if (typeof XLSX === 'undefined') { montrerErreur("La bibliothèque Excel n'a pas pu se charger (réseau)."); return; }
+  const estBat = contexte.type === 'bat';
+  const map = parDate(bilansContexte());
+  const jours = Object.keys(map).sort();
+  const heuresUtiles = Array.from({ length: 24 }, (_, h) => h).filter(h => jours.some(k => map[k].heures[h]));
+  const lignes = jours.map(k => { const d = map[k]; return {
+    'Date': dateCle(k), [estBat ? 'Pistolet(s)' : 'Bâtiment(s)']: quiTxt(d), 'Canes': d.canes, 'Dont sans heure': d.nd,
+    'Début': d.t0 ? heureDe(d.t0) : '', 'Fin': d.t1 ? heureDe(d.t1) : '', 'Amplitude (h)': d.amplitudeH ? Math.round(d.amplitudeH * 100) / 100 : '',
+    'Nb pauses': d.pausesConnues ? d.np : '', 'Pauses (min)': d.pausesConnues ? d.pmin : '',
+    'Détail des pauses': d.pauses.map(p => `${heureDe(p.deb)}-${heureDe(p.deb + p.min * 60000)}`).join(' ; '),
+    'Travail (h)': Math.round(d.travailH * 100) / 100, 'Cadence (canes/h)': d.cadence ? Math.round(d.cadence) : '',
+    'Seringues': d.ser, 'Doses (ml × canes)': dosesTxt(d.dosesL),
+    ...Object.fromEntries(heuresUtiles.map(h => [`${deux(h)} h`, d.heures[h] || '']))
+  }; });
+  const ws = XLSX.utils.json_to_sheet(lignes, { cellDates: true, dateNF: 'dd/mm/yyyy' });
+  ws['!cols'] = [{ wch: 12 }, { wch: 14 }, { wch: 8 }, { wch: 14 }, { wch: 7 }, { wch: 7 }, { wch: 12 }, { wch: 10 }, { wch: 12 }, { wch: 30 }, { wch: 10 }, { wch: 16 }, { wch: 10 }, { wch: 26 }];
+  const wb = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(wb, ws, 'Bilan par jour');
+  if (!estBat) {
+    const journal = notesTriees().slice().reverse().map(n => ({ 'Date': n.t ? new Date(n.t) : '', 'Heure': n.t ? heureDe(n.t) : '', 'Événement': texteNote(n), 'Approx.': n.approx ? 'oui' : '' }));
+    XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(journal, { cellDates: true, dateNF: 'dd/mm/yyyy' }), 'Journal');
+  }
+  XLSX.writeFile(wb, `AFR_Insemination_${estBat ? contexte.bat : contexte.id}_${cleAujourdhui}.xlsx`);
+};
+
+// ---- journal (pistolet) ----
+function notesTriees() {
+  return Object.entries(logSel).map(([k, n]) => ({ k, ...n, t: typeof n.t === 'number' ? n.t : 0 })).sort((a, b) => b.t - a.t || (a.k < b.k ? 1 : -1));
+}
+function texteNote(n) {
+  switch (n.type) {
+    case 'demarrage': return 'Pistolet allumé';
+    case 'plein': return `Retour plein · seringue précédente : ${n.v || 0} dose${n.v > 1 ? 's' : ''}`;
+    case 'tare': return n.v ? `Tare plein : trait plein à ${(n.v / 10).toLocaleString('fr-FR')} mm` : 'Tare vide faite (butée vide)';
+    case 'raz': return `Compteur remis à 0 (il affichait ${n0(n.v)})`;
+    case 'dose': return `Dose réglée à ${ml((n.v || 0) / 1000)}`;
+    case 'erreur': return 'Erreur : ' + (ERREURS[n.v] || 'moteur');
+    default: return n.type || 'Événement';
+  }
+}
+const ICONES = { demarrage: '🔌', plein: '🔄', tare: '🎯', raz: '0️⃣', dose: '💧', erreur: '⚠️' };
+function rendreJournal(ul, notes, sansJours) {
+  if (!notes.length) { ul.innerHTML = `<li class="vide" style="display:block">Rien dans le journal${sansJours ? ' ce jour-là' : ''}.</li>`; return; }
+  const jours = [];
+  notes.slice(0, 400).forEach(n => {
+    const k = n.t ? cleJour(new Date(n.t)) : '';
+    let j = jours[jours.length - 1];
+    if (!j || j.k !== k) { j = { k, items: [], pleins: [] }; jours.push(j); }
+    if (n.type === 'plein') { if (!j.pleins.length) j.items.push({ groupe: true, t: n.t }); j.pleins.push(n); }
+    else j.items.push(n);
+  });
+  ul.innerHTML = jours.map(j => {
+    const tete = sansJours ? '' : `<li class="jour">${j.k ? jourLong(j.k) : 'Date inconnue'}</li>`;
+    return tete + j.items.map(n => {
+      if (n.groupe) {
+        const ps = j.pleins.slice().sort((a, b) => a.t - b.t);
+        const nb = ps.length, moy = ps.reduce((s, x) => s + (x.v || 0), 0) / nb;
+        const ref = Math.max(...ps.map(x => x.v || 0));
+        const puces = ps.map(x => `<span class="${(x.v || 0) < ref * 0.8 ? 'court' : ''}" title="seringue précédente : ${x.v || 0} doses">${x.t ? heureDe(x.t) : '?'}</span>`).join('');
+        return `<li><span class="ic">🔄</span><span style="flex:1;min-width:0">${nb === 1 ? esc(texteNote(ps[0])) : `<b>${nb} retours plein</b> · ${n0(moy)} doses par seringue en moyenne`}<div class="puces">${nb > 1 ? puces : ''}</div></span><span class="h">${nb > 1 && ps[0].t ? heureDe(ps[0].t) + ' → ' + heureDe(ps[nb - 1].t) : (ps[0].t ? heureDe(ps[0].t) : '')}</span></li>`;
+      }
+      return `<li><span class="ic">${ICONES[n.type] || '•'}</span><span>${esc(texteNote(n))}${n.approx ? ' <span class="mut">(heure approx.)</span>' : ''}</span><span class="h">${n.t ? heureDe(n.t) : ''}</span></li>`;
+    }).join('');
+  }).join('');
+}
+
+// ---- graphiques ----
+function graphe(id, labels, datasets, legende) {
+  if (typeof Chart === 'undefined') return;
+  if (graphes[id]) graphes[id].destroy();
+  graphes[id] = new Chart($(id), {
+    type: 'bar', data: { labels, datasets },
+    options: {
+      responsive: true, maintainAspectRatio: false, animation: false,
+      plugins: { legend: { display: !!legende, position: 'bottom', labels: { boxWidth: 12 } },
+        tooltip: { callbacks: { label: c => `${c.dataset.label} : ${n0(c.parsed.y)}` } } },
+      scales: { x: { stacked: true, grid: { display: false }, ticks: { maxRotation: 0, autoSkipPadding: 6, font: { size: 11 } } },
+        y: { stacked: true, beginAtZero: true, ticks: { precision: 0 }, grid: { color: '#eef1f5' } } }
+    }
+  });
+}
+
+// ===== DEMARRAGE =====
+function suivreBilans() {
+  Object.keys(abos).filter(k => k.startsWith('jours_') && !pistolets[k.slice(6)]).forEach(desabonner);
+  Object.keys(pistolets).forEach(id => {
+    if (abos['jours_' + id]) return;
+    abonner('jours_' + id, db.ref(`pistolets_jours/${id}`).orderByKey().limitToLast(JOURS_GARDES), v => {
+      bruts[id] = v || {};
+      recalculer(id);
+      rendreTout();
+    });
+  });
+}
+if (db) {
+  db.ref('.info/connected').on('value', s => { const on = !!s.val(); $('cnx').textContent = on ? 'en direct' : 'hors connexion'; $('cnx').classList.toggle('on', on); });
+  db.ref('.info/serverTimeOffset').on('value', s => { decalageServeur = s.val() || 0; });
+  abonner('raz', db.ref('pistolets_raz'), v => { raz = v || {}; Object.keys(bruts).forEach(recalculer); rendreTout(); });
+  abonner('pistolets', db.ref('pistolets'), v => { pistolets = v || {}; suivreBilans(); rendreTout(); });
+}
+appliquerHash();
+// toutes les 20 s : "vu il y a", en ligne / hors ligne, passage de minuit
+setInterval(() => {
+  const k = cleJour(new Date());
+  if (k !== cleAujourdhui) { if (jourAffiche === cleAujourdhui) jourAffiche = k; cleAujourdhui = k; }
+  rendrePages();
+  if (!contexte) rendreListe(); else { rendreDetailHaut(); if (ongletActif === 'jour') rendreJour(); }
+}, 20000);
+</script>
+</body>
+</html>
