@@ -375,11 +375,25 @@ function retirerRaz(j, z, cle) {
   if (j.np !== undefined) {
     const minuit = dateCle(j.date || cle.slice(0, 10)).getTime();
     const toutes = String(j.pauses || '').split(';').filter(Boolean);
-    const gardees = toutes.filter(x => minuit + Number(x.split(':')[0]) * 60000 >= (z.t || 0));
+    const gardees = toutes.filter(x => { const d = minuit + Number(x.split(':')[0]) * 60000; return d >= (z.t || 0) && (!z.fin || d < z.fin * 1000); });
     r.pauses = gardees.join(';');
     if (toutes.length === j.np) { r.np = gardees.length; r.pmin = gardees.reduce((a, x) => a + (Number(x.split(':')[1]) || 0), 0); }
     else { r.np = Math.max(0, (j.np || 0) - (z.np || 0)); r.pmin = Math.max(0, (j.pmin || 0) - (z.pmin || 0)); }
   }
+  // max : plafond de tirs du jour (les tirs en trop, essais faits après la séance, sont retirés des dernières heures) ;
+  // serMax : plafond de seringues ; fin : heure de fin de séance (secondes)
+  if (z.max != null) {
+    let ex = (r.canes || 0) + (r.nd || 0) - z.max;
+    if (ex > 0) {
+      const dc = Math.min(ex, r.canes || 0);
+      r.canes -= dc; r.nd = Math.max(0, (r.nd || 0) - (ex - dc));
+      const moinsFin = (o, n, tri) => { const c = Object.assign({}, o); Object.keys(c).sort(tri).forEach(k => { const x = Math.min(n, c[k]); c[k] -= x; n -= x; if (!c[k]) delete c[k]; }); return c; };
+      r.h = moinsFin(r.h, dc, (a, b) => (a < b ? 1 : -1));
+      r.doses = moinsFin(r.doses, dc, (a, b) => (r.doses[b] || 0) - (r.doses[a] || 0));
+    }
+  }
+  if (z.serMax != null) r.ser = Math.min(r.ser || 0, z.serMax);
+  if (z.fin && (r.t1 || 0) > z.fin) r.t1 = z.fin;
   return r;
 }
 const recalculer = id => { bilans[id] = Object.entries(bruts[id] || {}).map(([k, j]) => lireBilan(id, k, j || {}))
@@ -581,17 +595,24 @@ function ciblesRaz() {
   return l;
 }
 const razAnnulable = () => ciblesRaz().some(([id, cle]) => (raz[id] || {})[cle]) && !jourDe(parDate(bilansContexte()), cleAujourdhui).canes;
+const CODE_RAZ = '47400';      // code demandé avant une remise à zéro (évite les effacements par erreur)
+function codeRazOk(texte) {
+  const c = prompt(texte + '\n\nCode de confirmation :');
+  if (c === null) return false;
+  if (c.trim() !== CODE_RAZ) { alert('Code incorrect : rien n\'a été modifié.'); return false; }
+  return true;
+}
 $('bRaz').onclick = () => {
   if (!contexte || !db) return;
   const cibles = ciblesRaz(), ou = contexte.type === 'bat' ? `le bâtiment ${contexte.bat}` : nomDe(contexte.id);
   const maj = {};
   if (razAnnulable()) {
-    if (!confirm(`Annuler la remise à zéro d'aujourd'hui pour ${ou} ?\nLes canes retirées reviennent dans le compteur.`)) return;
+    if (!codeRazOk(`Annuler la remise à zéro d'aujourd'hui pour ${ou} ?\nLes canes retirées reviennent dans le compteur.`)) return;
     cibles.forEach(([id, cle]) => maj[`pistolets_raz/${id}/${cle}`] = null);
   } else {
     if (!cibles.length) { alert(`Rien à remettre à zéro : aucun pistolet n'a compté aujourd'hui pour ${ou}.`); return; }
     const n = jourDe(parDate(bilansContexte()), cleAujourdhui).canes;
-    if (!confirm(`Remettre à zéro le compteur d'aujourd'hui pour ${ou} ?\n${n0(n)} canes déjà comptées seront retirées (faux tirs, essais). Le comptage repart de zéro.`)) return;
+    if (!codeRazOk(`Remettre à zéro le compteur d'aujourd'hui pour ${ou} ?\n${n0(n)} canes déjà comptées seront retirées (faux tirs, essais). Le comptage repart de zéro.`)) return;
     cibles.forEach(([id, cle, j]) => maj[`pistolets_raz/${id}/${cle}`] = { t: firebase.database.ServerValue.TIMESTAMP, canes: j.canes || 0, nd: j.nd || 0,
       ser: j.ser || 0, h: j.h || null, doses: j.doses || null, t1: j.t1 || 0, np: j.np || 0, pmin: j.pmin || 0 });
   }
@@ -797,7 +818,7 @@ $('bExcel').onclick = () => {
 function avantRaz(id, t) {
   if (!t) return false;
   const d = cleJour(new Date(t));
-  return Object.entries(raz[id] || {}).some(([cle, z]) => cle.slice(0, 10) === d && t < ((z && (z.tj || z.t)) || 0));   // tj : heure de coupure du journal si différente
+  return Object.entries(raz[id] || {}).some(([cle, z]) => cle.slice(0, 10) === d && z && (t < (z.tj || z.t || 0) || (z.fin && t > z.fin * 1000)));   // tj : heure de coupure du journal si différente
 }
 function notesTriees() {
   const id = contexte && contexte.type === 'pistolet' ? contexte.id : '';
