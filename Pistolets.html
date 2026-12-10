@@ -797,7 +797,7 @@ $('bExcel').onclick = () => {
 function avantRaz(id, t) {
   if (!t) return false;
   const d = cleJour(new Date(t));
-  return Object.entries(raz[id] || {}).some(([cle, z]) => cle.slice(0, 10) === d && t < ((z && z.t) || 0));
+  return Object.entries(raz[id] || {}).some(([cle, z]) => cle.slice(0, 10) === d && t < ((z && (z.tj || z.t)) || 0));   // tj : heure de coupure du journal si différente
 }
 function notesTriees() {
   const id = contexte && contexte.type === 'pistolet' ? contexte.id : '';
