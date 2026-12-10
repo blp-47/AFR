@@ -1008,8 +1008,28 @@ function listenToDate(dateStr) {
     });
 }
 
+// ── Signal « contrôle du soir saisi » vers les Avior (bit memC) ──
+// L'Avior déclenche une alarme à 20h si memC n'a pas été mis à ON dans la journée (remis à OFF à 14h).
+// NT2 ignoré : seul NT1 compte pour l'Avior de NT.
+const AVIOR_CTRL = {
+  NT1: { id: '173940', pwd: '0000'          },
+  NV1: { id: 'a81c8',  pwd: '0000'          },
+  NV2: { id: '4h8503', pwd: '0000'          }
+};
+function notifyAvior(recap) {
+  const a = AVIOR_CTRL[recap.bat];
+  if (!a) return;
+  if (recap.date !== new Date().toISOString().split('T')[0]) return; // seulement le contrôle du jour
+  fetch(`https://www.mobikey.eu/cmd/T/${a.id}/pwd/${a.pwd}`, {
+    method: 'POST', mode: 'no-cors',
+    headers: { 'Content-Type': 'text/plain' },
+    body: 'memC=ON'
+  }).catch(e => console.warn('Avior non prévenu :', e));
+}
+
 // Sauvegarde un contrôle validé dans Firestore
 async function saveToFirestore(recap) {
+  notifyAvior(recap);
   try {
     // Sérialiser formData avec clés string (Firestore ne supporte pas les clés numériques)
     const fdSerial = {};
