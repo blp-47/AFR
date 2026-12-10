@@ -211,7 +211,7 @@ td.g, th.g { text-align: left; }
   <section id="vueListe">
     <div class="resume">
       <div class="tuile"><div class="l">Canes aujourd'hui</div><div class="v" id="rCanes">–</div><div class="s" id="rCanesS">&nbsp;</div></div>
-      <div class="tuile"><div class="l">Seringues aujourd'hui</div><div class="v" id="rSer">–</div><div class="s">retours plein</div></div>
+      <div class="tuile"><div class="l">Seringues aujourd'hui</div><div class="v" id="rSer">–</div><div class="s">utilisées (volume injecté)</div></div>
       <div class="tuile"><div class="l">Pistolets en ligne</div><div class="v" id="rLigne">–</div><div class="s" id="rLigneS">&nbsp;</div></div>
     </div>
     <div class="cartes" id="cartes"></div>
@@ -398,6 +398,7 @@ function retirerRaz(j, z, cle) {
 }
 const recalculer = id => { bilans[id] = Object.entries(bruts[id] || {}).map(([k, j]) => lireBilan(id, k, j || {}))
   .filter(b => b.tirs || b.ser || !(raz[id] || {})[b.cle]); };      // un bilan entièrement remis à zéro disparaît
+const serTxt = v => (Math.round((v || 0) * 100) / 100).toLocaleString('fr-FR', { maximumFractionDigits: 2 });
 function lireBilan(id, cle, j) {
   j = retirerRaz(j, (raz[id] || {})[cle], cle);
   const date = j.date || cle.slice(0, 10);
@@ -413,15 +414,20 @@ function lireBilan(id, cle, j) {
   const pmin = j.pmin || 0;
   const tirs = (j.canes || 0) + (j.nd || 0);
   const err = Math.min(tirs, Math.max(0, Math.round(Number((erreurs[id] || {})[cle]) || 0)));
-  return { id, cle, date, bat, tirs, err, canes: tirs - err, datees: j.canes || 0, nd: j.nd || 0, ser: j.ser || 0, t0, t1, heures, doses,
+  // seringues réellement utilisées (avec décimales) : volume injecté / volume d'une seringue ; ser reste le nombre de retours plein
+  const nDoses = Object.values(doses).reduce((a, n) => a + n, 0);
+  const volMl = nDoses ? Object.entries(doses).reduce((a, [u, n]) => a + u / 1000 * n, 0) * tirs / nDoses : 0;
+  const serMl = Number((pistolets[id] || {}).seringue_ml) || 3;
+  const serU = volMl ? volMl / serMl : (j.ser || 0);
+  return { id, cle, date, bat, tirs, err, canes: tirs - err, datees: j.canes || 0, nd: j.nd || 0, serU, ser: j.ser || 0, t0, t1, heures, doses,
     pauses, pmin, np: j.np || 0, pausesConnues: j.np !== undefined, travailH: Math.max(0, (t1 - t0) / 3600000 - pmin / 60) };
 }
 // Plusieurs bilans réunis (un jour pour un bâtiment ou un pistolet)
 function reunir(liste) {
-  const r = { tirs: 0, err: 0, canes: 0, datees: 0, nd: 0, ser: 0, t0: 0, t1: 0, heures: new Array(24).fill(0), doses: {}, pauses: [], pmin: 0, np: 0,
+  const r = { serU: 0, tirs: 0, err: 0, canes: 0, datees: 0, nd: 0, ser: 0, t0: 0, t1: 0, heures: new Array(24).fill(0), doses: {}, pauses: [], pmin: 0, np: 0,
     pausesConnues: liste.length > 0, travailH: 0, ids: [], bats: [], n: liste.length };
   liste.forEach(b => {
-    r.tirs += b.tirs; r.err += b.err; r.canes += b.canes; r.datees += b.datees; r.nd += b.nd; r.ser += b.ser; r.pmin += b.pmin; r.np += b.np; r.travailH += b.travailH;
+    r.tirs += b.tirs; r.err += b.err; r.canes += b.canes; r.datees += b.datees; r.nd += b.nd; r.ser += b.ser; r.serU += b.serU; r.pmin += b.pmin; r.np += b.np; r.travailH += b.travailH;
     if (b.t0 && (!r.t0 || b.t0 < r.t0)) r.t0 = b.t0;
     if (b.t1 > r.t1) r.t1 = b.t1;
     b.heures.forEach((n, h) => r.heures[h] += n);
@@ -542,7 +548,7 @@ function rendreListe() {
   $('cartes').innerHTML = ids.map(id => {
     const p = pistolets[id] || {};
     const j = reunir((bilans[id] || []).filter(b => b.date === cleAujourdhui));
-    tot += j.canes; ser += j.ser; nd += j.nd;
+    tot += j.canes; ser += j.serU; nd += j.nd;
     const on = enLigne(p);
     if (on) ligne++;
     const e = ETATS[p.etat];
@@ -557,7 +563,7 @@ function rendreListe() {
         <div class="chiffre">${n0(j.canes)}<small>canes aujourd'hui</small></div>
         <div class="lignes">
           <div>Cadence <b>${j.cadence ? n0(j.cadence) + '/h' : '—'}</b> · pauses <b>${j.n ? pausesTxt(j) : '—'}</b></div>
-          <div>Seringues <b>${j.ser}</b> · dose <b>${ml(p.dose_ml)}</b></div>
+          <div>Seringues <b>${serTxt(j.serU)}</b> · dose <b>${ml(p.dose_ml)}</b></div>
           <div class="mut">${on ? `${barresWifi(p.rssi)}${esc(p.wifi || 'WiFi')} · ` : ''}${p.vu ? 'vu ' + ilya(p.vu) : 'jamais vu'}</div>
         </div>
       </div>
@@ -565,7 +571,7 @@ function rendreListe() {
   }).join('');
   $('rCanes').textContent = ids.length ? n0(tot) : '–';
   $('rCanesS').textContent = nd ? `dont ${n0(nd)} sans heure` : ' ';
-  $('rSer').textContent = ids.length ? n0(ser) : '–';
+  $('rSer').textContent = ids.length ? serTxt(ser) : '–';
   $('rLigne').textContent = ids.length ? `${ligne} / ${ids.length}` : '–';
   $('rLigneS').textContent = ids.length ? (ligne ? 'connectés au WiFi' : 'aucun connecté') : ' ';
 }
@@ -654,7 +660,7 @@ function rendreDetailHaut() {
       ['Début · fin', j.t0 ? vt(`${heureDe(j.t0)} → ${heureDe(j.t1)}`) : vt('—'), j.amplitudeH ? 'amplitude ' + dureeTxt(j.amplitudeH) : ''],
       ['Pauses', vt(pausesTxt(j)), 'arrêts de plus de 10 min'],
       ['Cadence', j.cadence ? n0(j.cadence) : '—', 'canes par heure de travail'],
-      ['Seringues', n0(j.ser), 'retours plein']
+      ['Seringues', serTxt(j.serU), `${n0(j.ser)} retour${j.ser > 1 ? 's' : ''} plein`]
     ]);
     return;
   }
@@ -668,7 +674,7 @@ function rendreDetailHaut() {
     `<span class="pastille">${p.vu ? 'vu ' + ilya(p.vu) : 'jamais vu'}</span>`;
   $('dKpis').innerHTML = kpiHtml([
     ["Canes aujourd'hui", n0(j.canes), j.nd ? `dont ${n0(j.nd)} sans heure` : (j.cadence ? `≈ ${n0(j.cadence)} canes/h` : '')],
-    ["Seringues aujourd'hui", n0(j.ser), 'retours plein'],
+    ["Seringues aujourd'hui", serTxt(j.serU), `${n0(j.ser)} retour${j.ser > 1 ? 's' : ''} plein`],
     ['Compteur du pistolet', n0(p.canes), 'remis à 0 depuis les réglages'],
     ['Total du pistolet', n0(p.total), 'depuis la mise en service'],
     ['Dose réglée', ml(p.dose_ml), `seringue ${(p.seringue_ml || 0).toLocaleString('fr-FR')} ml`],
@@ -728,7 +734,7 @@ function rendreJour() {
     ['Pauses', vt(pausesTxt(j)), 'arrêts de plus de 10 min'],
     ['Temps de travail', vt(j.n ? dureeTxt(j.travailH) : '—'), 'pauses retirées'],
     ['Cadence', j.cadence ? n0(j.cadence) : '—', 'canes par heure de travail'],
-    ['Seringues', n0(j.ser), j.ser ? `≈ ${n0(j.canes / j.ser)} canes par seringue` : 'retours plein'],
+    ['Seringues', serTxt(j.serU), `${n0(j.ser)} retour${j.ser > 1 ? 's' : ''} plein`],
     ['Doses utilisées', vt(esc(dosesTxt(j.dosesL))), ''],
     [contexte.type === 'bat' ? 'Pistolets' : 'Bâtiments', vt(esc(j.n ? quiTxt(j) : '—')), '']
   ]);
@@ -757,7 +763,7 @@ function rendreHistorique() {
   const liste = [];
   for (let i = periode - 1; i >= 0; i--) { const k = decaler(cleAujourdhui, -i); liste.push({ k, ...jourDe(map, k) }); }
   const actifs = liste.filter(d => d.canes > 0);
-  const tot = actifs.reduce((s, d) => s + d.canes, 0), ser = actifs.reduce((s, d) => s + d.ser, 0);
+  const tot = actifs.reduce((s, d) => s + d.canes, 0), ser = actifs.reduce((s, d) => s + d.serU, 0);
   const travail = actifs.reduce((s, d) => s + d.travailH, 0), datees = actifs.reduce((s, d) => s + d.datees, 0);
   const pmin = actifs.reduce((s, d) => s + d.pmin, 0);
   $('hKpis').innerHTML = kpiHtml([
@@ -766,7 +772,7 @@ function rendreHistorique() {
     ['Cadence moyenne', travail >= 1 / 6 ? n0(datees / travail) : '—', 'canes par heure de travail'],
     ['Temps de travail', vt(dureeTxt(travail)), actifs.length ? `≈ ${dureeTxt(travail / actifs.length)} par jour` : ''],
     ['Pauses', vt(actifs.length ? minTxt(pmin) : '—'), actifs.length ? `≈ ${minTxt(Math.round(pmin / actifs.length))} par jour` : ''],
-    ['Seringues', n0(ser), ser ? `≈ ${n0(tot / ser)} canes par seringue` : '']
+    ['Seringues', serTxt(ser), 'utilisées (volume injecté)']
   ]);
   graphe('gJours', liste.map(d => jourCourt(d.k)), [
     { label: 'Canes (heure connue)', data: liste.map(d => d.datees), backgroundColor: '#24508f', borderRadius: 4, maxBarThickness: 26, stack: 'c' },
@@ -776,7 +782,7 @@ function rendreHistorique() {
   $('hTable').innerHTML = lignes.length ? lignes.map(k => { const d = map[k]; return `<tr data-k="${k}">
       <td>${jourCourt(k)}</td><td><b>${n0(d.canes)}</b>${d.nd ? ` <span class="mut">(${n0(d.nd)} s. h.)</span>` : ''}</td>
       <td>${d.t0 ? heureDe(d.t0) : '—'}</td><td>${d.t1 ? heureDe(d.t1) : '—'}</td><td>${pausesTxt(d)}</td><td>${dureeTxt(d.travailH)}</td>
-      <td>${d.cadence ? n0(d.cadence) + '/h' : '—'}</td><td>${n0(d.ser)}</td><td class="g">${esc(quiTxt(d))}</td><td class="g">${esc(dosesTxt(d.dosesL))}</td></tr>`; }).join('')
+      <td>${d.cadence ? n0(d.cadence) + '/h' : '—'}</td><td>${serTxt(d.serU)}</td><td class="g">${esc(quiTxt(d))}</td><td class="g">${esc(dosesTxt(d.dosesL))}</td></tr>`; }).join('')
     : `<tr><td colspan="10" class="vide">Pas encore de bilan ici.</td></tr>`;
 }
 $('hTable').addEventListener('click', e => {
@@ -799,7 +805,7 @@ $('bExcel').onclick = () => {
     'Nb pauses': d.pausesConnues ? d.np : '', 'Pauses (min)': d.pausesConnues ? d.pmin : '',
     'Détail des pauses': d.pauses.map(p => `${heureDe(p.deb)}-${heureDe(p.deb + p.min * 60000)}`).join(' ; '),
     'Travail (h)': Math.round(d.travailH * 100) / 100, 'Cadence (canes/h)': d.cadence ? Math.round(d.cadence) : '',
-    'Seringues': d.ser, 'Doses (ml × canes)': dosesTxt(d.dosesL),
+    'Seringues': Math.round(d.serU * 100) / 100, 'Retours plein': d.ser, 'Doses (ml × canes)': dosesTxt(d.dosesL),
     ...Object.fromEntries(heuresUtiles.map(h => [`${deux(h)} h`, d.heures[h] || '']))
   }; });
   const ws = XLSX.utils.json_to_sheet(lignes, { cellDates: true, dateNF: 'dd/mm/yyyy' });
