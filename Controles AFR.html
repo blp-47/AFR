@@ -1010,11 +1010,8 @@ function listenToDate(dateStr) {
 
 // ── Signal « contrôle du soir saisi » vers les Avior (bit memC) ──
 // L'Avior déclenche une alarme à 20h si memC n'a pas été mis à ON dans la journée (remis à OFF à 14h).
-// NT2 ignoré : seul NT1 compte pour l'Avior de NT.
 const AVIOR_CTRL = {
-  NT1: { id: '173940', pwd: '0000'          },
-  NV1: { id: 'a81c8',  pwd: '0000'          },
-  NV2: { id: '4h8503', pwd: '0000'          }
+  NV1: { id: 'a81c8',  pwd: '0000'          }   // seul NV1 : le contrôleur fait les 3 fermes d'un coup
 };
 function notifyAvior(recap) {
   const a = AVIOR_CTRL[recap.bat];
