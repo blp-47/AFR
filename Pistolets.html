@@ -89,6 +89,13 @@ main { max-width: 1100px; margin: 0 auto; padding: 14px 12px 40px; }
   font-family: system-ui, sans-serif; font-weight: 800; font-size: calc(9 * var(--u)); letter-spacing: calc(.2 * var(--u));
 }
 .o-band.wifi { padding-right: calc(15 * var(--u)); }
+.o-band.acc { right: calc(19.5 * var(--u)); }                     /* carte accu à droite, comme sur l'écran du pistolet */
+.o-band.acc.wifi { padding-right: calc(13 * var(--u)); }
+.o-band.acc svg { right: calc(2 * var(--u)); width: calc(11 * var(--u)); }
+.o-acc { position: absolute; right: 0; top: 0; width: calc(18 * var(--u)); height: calc(14 * var(--u)); background: #1b2433; border-radius: calc(2.5 * var(--u));
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: calc(.6 * var(--u)); text-shadow: none;
+  font-family: system-ui, sans-serif; font-weight: 700; font-size: calc(5.2 * var(--u)); line-height: 1; }
+.o-acc svg { width: calc(10 * var(--u)); height: calc(5 * var(--u)); display: block; }
 .o-band svg { position: absolute; right: calc(3 * var(--u)); top: calc(4 * var(--u)); width: calc(12 * var(--u)); height: calc(8 * var(--u)); }
 .o-lbl { position: absolute; top: calc(18 * var(--u)); left: 0; right: 0; text-align: center; font-family: system-ui, sans-serif; font-size: calc(7.5 * var(--u)); letter-spacing: calc(.6 * var(--u)); }
 .o-num { position: absolute; top: calc(27 * var(--u)); left: 0; right: 0; height: calc(30 * var(--u)); display: flex; align-items: center; justify-content: center;
@@ -448,6 +455,14 @@ const pausesTxt = r => !r.n ? '—' : !r.pausesConnues ? 'n. c.' : r.np ? `${r.n
 const quiTxt = r => contexte && contexte.type === 'bat' ? r.ids.map(nomDe).join(', ') : (r.bats.join(', ') || '—');
 
 // ===== REPLIQUE DE L'ECRAN =====
+// Accu du pistolet (envoyé par les programmes 2.3 et suivants) : %, tension, couleur comme sur l'écran (rouge <= 10, orange <= 20, vert)
+function accuDe(p) {
+  if (!p || typeof p.accu !== 'number' || p.accu < 0) return null;
+  const pct = Math.max(0, Math.min(100, Math.round(p.accu)));
+  return { pct, v: typeof p.accu_v === 'number' ? p.accu_v.toLocaleString('fr-FR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : '',
+    coul: pct <= 10 ? '#ef4542' : pct <= 20 ? '#ff9239' : '#31d29c', txt: pct <= 10 ? '#c62828' : pct <= 20 ? '#c05a00' : '' };
+}
+const accuHtml = a => `<span${a.txt ? ` style="color:${a.txt}"` : ''}>${a.pct} %</span>`;
 function ecranHtml(p, grand) {
   const e = ETATS[p.etat] || ETATS.TARE;
   const wifi = enLigne(p);
@@ -456,9 +471,11 @@ function ecranHtml(p, grand) {
   const bas = e.aide && p.etat !== 'PRET'
     ? `<div class="o-pill plein">${esc(e.aide)}</div>`
     : `<div class="o-pill">${(p.dose_ml || 0).toLocaleString('fr-FR', { minimumFractionDigits: 3, maximumFractionDigits: 3 })} ml</div>`;
+  const acc = accuDe(p);
+  const svgAcc = acc ? `<div class="o-acc" style="color:${acc.coul}" title="Accu ${acc.pct} %${acc.v ? ' · ' + acc.v + ' V' : ''}"><svg viewBox="0 0 24 12"><rect x=".75" y=".75" width="20.5" height="10.5" rx="2.6" fill="none" stroke="currentColor" stroke-width="1.5"/><rect x="22" y="3" width="2" height="6" fill="currentColor"/>${acc.pct > 0 ? `<rect x="3" y="3" width="${Math.max(1, Math.round(acc.pct * 16 / 100))}" height="6" fill="currentColor"/>` : ''}</svg>${acc.pct}%</div>` : '';
   const svgWifi = `<svg viewBox="0 0 13 8"><path d="M6.5 7.6a.9.9 0 1 1 0-1.8.9.9 0 0 1 0 1.8ZM3.4 5.1a4.4 4.4 0 0 1 6.2 0M.6 2.6a8.4 8.4 0 0 1 11.8 0" fill="none" stroke="#05080c" stroke-width="1.3" stroke-linecap="round"/></svg>`;
   return `<div class="oled${grand ? ' grand' : ''}${wifi ? '' : ' eteint'}" aria-label="Écran du pistolet">
-    <div class="o-band${wifi ? ' wifi' : ''}">${esc(e.ecran)}${wifi ? svgWifi : ''}</div>
+    <div class="o-band${wifi ? ' wifi' : ''}${acc ? ' acc' : ''}">${esc(acc && p.etat === 'TARE' ? 'TARE' : e.ecran)}${wifi ? svgWifi : ''}</div>${svgAcc}
     <div class="o-lbl">${p.bat ? esc(p.bat) + ' ' : ''}CANES</div>
     <div class="o-num" style="--t:${Math.min(30, 60 / (String(canes).length * 0.62)).toFixed(1)}">${canes}</div>
     <div class="o-sep"></div>
@@ -564,6 +581,7 @@ function rendreListe() {
         <div class="lignes">
           <div>Cadence <b>${j.cadence ? n0(j.cadence) + '/h' : '—'}</b> · pauses <b>${j.n ? pausesTxt(j) : '—'}</b></div>
           <div>Seringues <b>${serTxt(j.serU)}</b> · dose <b>${ml(p.dose_ml)}</b></div>
+          ${accuDe(p) ? `<div>Accu <b>${accuHtml(accuDe(p))}</b>${accuDe(p).pct <= 20 ? ' · <b style="color:#c62828">à recharger</b>' : ''}</div>` : ''}
           <div class="mut">${on ? `${barresWifi(p.rssi)}${esc(p.wifi || 'WiFi')} · ` : ''}${p.vu ? 'vu ' + ilya(p.vu) : 'jamais vu'}</div>
         </div>
       </div>
@@ -679,6 +697,7 @@ function rendreDetailHaut() {
     ['Total du pistolet', n0(p.total), 'depuis la mise en service'],
     ['Dose réglée', ml(p.dose_ml), `seringue ${(p.seringue_ml || 0).toLocaleString('fr-FR')} ml`],
     ['Reste dans la seringue', `${p.restantes ?? '—'}`, 'doses'],
+    ['Accu', accuDe(p) ? accuHtml(accuDe(p)) : '—', accuDe(p) ? `${accuDe(p).v ? accuDe(p).v + ' V · ' : ''}relevé ${p.vu ? ilya(p.vu) : '?'}` : 'non envoyé par ce programme'],
     ['WiFi', p.wifi ? vt(barresWifi(p.rssi) + esc(p.wifi)) : vt('—'), p.rssi ? `${p.rssi} dBm` : ''],
     ['Programme', vt('v' + esc(p.fw || '?')), p.ip ? esc(p.ip) : '']
   ]);
