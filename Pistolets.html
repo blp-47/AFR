@@ -973,10 +973,12 @@ function graphe(id, labels, datasets, legende) {
 // pistolets_stock/<site>/<article>/inv = { date, qte, apres, t } : dernier inventaire (qte en tubes ou en ml)
 // pistolets_stock/<site>/<article>/liv/<clé> = { date, qte, t }   : livraisons ajoutées après cet inventaire
 // pistolets_stock/<site>/dilDefaut = ml de diluant par tube quand la saisie n'a pas de détail (anciennes saisies)
+// Les tubes sont un seul stock commun aux deux sites (pistolets_stock/COMMUN/tubes) ; le diluant est suivi par site.
 const STOCK_SITES = [
   { id: 'G33', nom: 'Gironde · NT et NV', app: 'Semence 33', tubes: 'tubes', detail: 'tubesDetail', dil: 'Diluant', dilSous: 'sans antibiotique' },
   { id: 'SG', nom: 'Landes · SG', app: 'Semence 40', tubes: 'tubesSG', detail: 'tubesDetailSG', dil: 'Canadyl', dilSous: 'diluant avec antibiotique' }
 ];
+const STOCK_TUBES = { id: 'COMMUN', nom: 'commun aux deux sites', app: '', dil: '', dilSous: '' };
 const STOCK_FENETRE = 45;      // jours de saisies lus au minimum (moyenne et tableau)
 const STOCK_MOY = 14;          // moyenne par jour : sur les 14 derniers jours de récolte
 const STOCK_ALERTE = 7;        // orange quand il reste moins de 7 jours de récolte
@@ -993,7 +995,7 @@ const dilDefaut = site => { const v = Number((stock[site.id] || {}).dilDefaut); 
 
 function stockDebut(site) {
   let d = decaler(cleAujourdhui, -STOCK_FENETRE);
-  ['tubes', 'diluant'].forEach(a => { const inv = cfgArt(site, a).inv; if (inv && inv.date && inv.date < d) d = inv.date; });
+  [cfgArt(STOCK_TUBES, 'tubes').inv, cfgArt(site, 'diluant').inv].forEach(inv => { if (inv && inv.date && inv.date < d) d = inv.date; });
   return d;
 }
 function suivreSemence() {
@@ -1054,7 +1056,7 @@ function etatArticle(site, art, jours) {
 
 function articleHtml(site, art, jours) {
   const e = etatArticle(site, art, jours);
-  const titre = art === 'tubes' ? `🧪 Tubes` : `💧 ${esc(site.dil)} <small>${esc(site.dilSous)}</small>`;
+  const titre = art === 'tubes' ? `🧪 Tubes <small>stock commun aux deux sites</small>` : `💧 ${esc(site.dil)} <small>${esc(site.dilSous)}</small>`;
   const unite = art === 'tubes' ? 'tubes' : '';
   const moyTxt = e.moy > 0 ? `${artTxt(art, e.moy)}${art === 'tubes' ? ' tubes' : ''} par jour de récolte` : 'pas encore de récolte saisie';
   const d = `data-site="${site.id}" data-art="${art}"`;
@@ -1083,13 +1085,23 @@ function articleHtml(site, art, jours) {
 }
 function rendreStock() {
   if (!estStock()) return;
-  $('sSites').innerHTML = STOCK_SITES.map(site => {
-    const jours = consoSite(site), auj = jours[cleAujourdhui];
+  const parSite = {}, tous = {};
+  STOCK_SITES.forEach(site => {
+    parSite[site.id] = consoSite(site);
+    Object.entries(parSite[site.id]).forEach(([k, c]) => { tous[k] = tous[k] || { tubes: 0, diluant: 0 }; tous[k].tubes += c.tubes; });
+  });
+  const aujTubes = STOCK_SITES.map(site => `${esc(site.app)} <b>${n0((parSite[site.id][cleAujourdhui] || {}).tubes || 0)}</b>`).join(' · ');
+  $('sSites').innerHTML = `<div class="bloc">
+      <div class="entete-bloc"><h3>Tubes <span class="mut" style="font-weight:500">· les deux sites</span></h3>
+        <span class="mut" style="font-size:13px">Tubes entamés aujourd'hui : ${aujTubes}</span></div>
+      <div class="st-arts">${articleHtml(STOCK_TUBES, 'tubes', tous)}</div>
+    </div>` + STOCK_SITES.map(site => {
+    const jours = parSite[site.id], auj = jours[cleAujourdhui];
     const lignes = Object.keys(jours).sort().reverse().slice(0, 31);
     return `<div class="bloc">
       <div class="entete-bloc"><h3>${esc(site.nom)} <span class="mut" style="font-weight:500">· ${esc(site.app)}</span></h3>
         <span class="mut" style="font-size:13px">Aujourd'hui : ${auj ? `<b>${n0(auj.tubes)}</b> tube${auj.tubes > 1 ? 's' : ''} · <b>${volTxt(auj.diluant)}</b> de ${esc(site.dil.toLowerCase())}` : 'rien de saisi pour l\'instant'}</span></div>
-      <div class="st-arts">${articleHtml(site, 'tubes', jours)}${articleHtml(site, 'diluant', jours)}</div>
+      <div class="st-arts">${articleHtml(site, 'diluant', jours)}</div>
       <details class="st-det" data-site="${site.id}"${stockOuverts.has(site.id) ? ' open' : ''}><summary>Consommation jour par jour</summary>
         <div class="table-l"><table>
           <thead><tr><th>Date</th><th>Tubes</th><th>${esc(site.dil)}</th><th>ml par tube</th></tr></thead>
@@ -1115,7 +1127,7 @@ const refuse = quoi => e => montrerErreur(`${quoi} : ${e.message}`);
 $('sSites').addEventListener('click', e => {
   const b = e.target.closest('button[data-act]');
   if (!b || !db) return;
-  const site = STOCK_SITES.find(s => s.id === b.dataset.site), art = b.dataset.art, act = b.dataset.act;
+  const site = [STOCK_TUBES, ...STOCK_SITES].find(s => s.id === b.dataset.site), art = b.dataset.art, act = b.dataset.act;
   if (!site) return;
   if (act === 'supliv') {
     if (confirm('Supprimer cette livraison du stock ?')) db.ref(`pistolets_stock/${site.id}/${art}/liv/${b.dataset.k}`).remove().catch(refuse('Suppression impossible'));
