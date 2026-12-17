@@ -333,7 +333,6 @@ button{font:inherit;cursor:pointer}
 
 <header>
   <div class="brand">
-    <a href="index.html" class="home-btn" title="Retour au portail AFR" aria-label="Retour au portail AFR" style="display:flex;align-items:center;justify-content:center;width:44px;height:44px;flex-shrink:0;border-radius:12px;font-size:22px;line-height:1;text-decoration:none;background:rgba(255,255,255,.14);border:1px solid rgba(255,255,255,.28);">🏠</a>
     <div class="brand-mark">afR</div>
     <div class="brand-copy">
       <h1>Prélèvements sanitaires <span>Salmonelle · Influenza aviaire · Sérologies</span></h1>
@@ -1278,6 +1277,8 @@ function bordManuel(p){
   const C=D.contacts, l=lot0(p), s=site(l.site), LB=labInfo(p.labo);
   const ex=e=>p.examens&&p.examens.includes(e);
   const nat=["Chiffonnettes","Pédi-chiffonnettes","Fonds de boîte","Sujets","Prises de sang"];
+  // LDA 22 : propriétaire + facturation = AFR Élevage, résultats à l'éleveur uniquement
+  const lda=p.labo==="LDA22", afrAdr=`${C.eleveur} — ${C.eleveurAdr} — ${C.eleveurCp}`;
   return `<div class="sheet">
   <table class="nb"><tr><td class="ttl2" style="text-align:left">Commémoratif — demande d'analyse</td>
     <td class="b" style="text-align:right">Bordereau N° <span class="rouge">${p.bordereau||""}</span></td></tr></table>
@@ -1294,24 +1295,25 @@ function bordManuel(p){
   <table class="box" style="margin-top:5px">
     <colgroup><col style="width:24%"><col style="width:18%"><col style="width:20%"><col style="width:18%"><col style="width:20%"></colgroup>
     <tr><td>Site de production :</td><td colspan="4" class="b">AFR ${s.nom||""}</td></tr>
-    <tr><td>Propriétaire des oiseaux :</td><td colspan="4">${C.proprio} — ${C.proprioAdr} — ${C.proprioCp}</td></tr>
+    <tr><td>Propriétaire des oiseaux :</td><td colspan="4">${lda?afrAdr:`${C.proprio} — ${C.proprioAdr} — ${C.proprioCp}`}</td></tr>
     <tr><td>INUAV / Bâtiment :</td><td class="c rouge">${s.inuav||""}</td><td class="c b">${p.batiments.join(" + ")}</td>
         <td class="c">Réf. bâtiment</td><td class="c b">${p.batiments.map(id=>lot(id).bat||"").join(" / ")}</td></tr>
     <tr><td>Date de naissance :</td><td colspan="2">${fr(l.naissance)}</td><td class="c">Âge</td><td class="c b">${ageBord(p)} semaines</td></tr>
     <tr><td>Numero de Lot :</td><td colspan="2" class="b">${p.batiments.map(id=>lot(id).lot||"").join(" / ")}</td>
         <td class="c">Lot AFR</td><td class="c">${p.batiments.map(id=>lot(id).lotAfr||"").join(" / ")}</td></tr>
-    <tr><td>Technicien(s) :</td><td colspan="2">AFR : ${p.technicien||C.techAfr}</td><td colspan="2">ORVIA : ${C.techOrvia}</td></tr>
+    <tr><td>Technicien(s) :</td>${lda?`<td colspan="4">AFR : ${p.technicien||C.techAfr}</td>`:`<td colspan="2">AFR : ${p.technicien||C.techAfr}</td><td colspan="2">ORVIA : ${C.techOrvia}</td>`}</tr>
     <tr><td>Préleveur :</td><td colspan="4">${p.preleveur||""}</td></tr>
     <tr><td>Date de prélèvement :</td><td colspan="4" class="cy b">${fr(p.date)}</td></tr>
-    <tr><td>Facturation des analyses à :</td><td colspan="4">${C.factSalmo} — ${C.proprioAdr} — ${C.proprioCp}</td></tr>
+    <tr><td>Facturation des analyses à :</td><td colspan="4">${lda?afrAdr:`${C.factSalmo} — ${C.proprioAdr} — ${C.proprioCp}`}</td></tr>
   </table>
   <table class="box" style="margin-top:5px">
     <colgroup><col style="width:20%"><col style="width:4%"><col style="width:30%"><col style="width:4%"><col style="width:42%"></colgroup>
-    <tr><td rowspan="2">Communiquer les résultats :</td>
+    ${lda?`<tr><td>Communiquer les résultats :</td>
+        <td class="x">X</td><td colspan="3">Eleveur<br><span class="bleu">${nl(C.mailsEleveur)}</span></td></tr>`:`<tr><td rowspan="2">Communiquer les résultats :</td>
         <td class="x">X</td><td>Technicien ORVIA<br><span class="bleu">${C.mailOrvia}</span></td>
         <td class="x">X</td><td>Eleveur<br><span class="bleu">${nl(C.mailsEleveur)}</span></td></tr>
     <tr><td class="x">X</td><td>Vétérinaire sanitaire de l'élevage<br><span class="bleu">${C.mailVeto}</span></td>
-        <td class="x">${p.typeControle==="COHS"?"X":""}</td><td>DDPP / DDETSPP<br><span class="bleu">${s.ddpp||C.mailDdpp}</span></td></tr>
+        <td class="x">${p.typeControle==="COHS"?"X":""}</td><td>DDPP / DDETSPP<br><span class="bleu">${s.ddpp||C.mailDdpp}</span></td></tr>`}
   </table>
   <table class="nb" style="margin-top:5px"><tr><td style="width:49%;vertical-align:top;padding:0">
     <table class="box"><tr><td class="sec">Motif de la demande</td></tr>
