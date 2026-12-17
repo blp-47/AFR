@@ -233,7 +233,7 @@ dialog.st-dlg::backdrop { background: rgba(10, 25, 50, .45); }
 dialog.st-dlg h3 { margin: 0 0 4px; color: var(--navy); font-size: 17px; }
 dialog.st-dlg label { display: block; font-size: 12.5px; color: var(--gris); margin: 12px 0 4px; }
 dialog.st-dlg input, dialog.st-dlg select { font: inherit; width: 100%; padding: 9px 10px; border: 1px solid #c9d3e2; border-radius: 10px; background: #fff; color: var(--texte); }
-dialog.st-dlg .duo { display: grid; grid-template-columns: 1fr 96px; gap: 8px; }
+dialog.st-dlg .duo { display: grid; grid-template-columns: 1fr 122px; gap: 8px; }
 dialog.st-dlg .bas { display: flex; gap: 8px; margin-top: 16px; }
 dialog.st-dlg .bas .btn { flex: 1; padding: 10px; }
 </style>
@@ -351,7 +351,7 @@ dialog.st-dlg .bas .btn { flex: 1; padding: 10px; }
     <label for="sQte" id="sQteL">Quantité</label>
     <div class="duo" id="sDuo">
       <input type="number" id="sQte" min="0" step="any" inputmode="decimal" required>
-      <select id="sUnite"><option value="1">ml</option><option value="1000">litres</option></select>
+      <select id="sUnite"></select>
     </div>
     <div id="sVersBloc">
       <label for="sVers">Vers</label>
@@ -988,8 +988,8 @@ function graphe(id, labels, datasets, legende) {
 const STOCK_ARTS = {
   tubes: { nom: 'Tubes', sous: '', ico: '🧪', vol: false },
   paillettes: { nom: 'Paillettes', sous: '', ico: '🧫', vol: false },
-  diluant: { nom: 'Diluant', sous: 'sans antibiotique', ico: '💧', vol: true },
-  canadyl: { nom: 'Canadyl', sous: 'diluant avec antibiotique', ico: '💧', vol: true }
+  diluant: { nom: 'Diluant', sous: 'sans antibiotique', ico: '💧', vol: true, cond: { par: 10, ml: 25 } },
+  canadyl: { nom: 'Canadyl', sous: 'diluant avec antibiotique', ico: '💧', vol: true, cond: { par: 10, ml: 25 } }
 };
 const STOCK_LIEUX = [
   { id: 'BUREAU', nom: 'Bureau', sous: 'réserve', arts: ['tubes', 'paillettes', 'diluant', 'canadyl'] },
@@ -1006,7 +1006,18 @@ const semence = {};            // semence[lieu] = { tubes: {date: {allée: n}}, 
 const stockOuverts = new Set();
 const r2 = x => Math.round(x * 100) / 100;
 const volTxt = v => Math.abs(v) >= 1000 ? (v / 1000).toLocaleString('fr-FR', { maximumFractionDigits: 2 }) + ' L' : nf.format(Math.round(v)) + ' ml';
-const artTxt = (art, v) => STOCK_ARTS[art].vol ? volTxt(v) : nf.format(Math.round(v));
+// quantité d'un diluant en cartons et bouteilles : « 19 cartons + 2 bouteilles » (court : « 19 cart. + 2 bout. »)
+function condTxt(art, v, court) {
+  const c = STOCK_ARTS[art].cond;
+  if (!c || !(v > 0)) return volTxt(v);
+  const bout = Math.floor(v / c.ml + 1e-6), ml = Math.round(v - bout * c.ml), cartons = Math.floor(bout / c.par), b = bout % c.par, p = [];
+  if (cartons) p.push(`${nf.format(cartons)} ${court ? 'cart.' : 'carton' + (cartons > 1 ? 's' : '')}`);
+  if (b) p.push(`${b} ${court ? 'bout.' : 'bouteille' + (b > 1 ? 's' : '')}`);
+  if (ml >= 1) p.push(`${ml} ml`);
+  return p.join(' + ') || volTxt(v);
+}
+// texte d'une quantité : unités pour tubes et paillettes, cartons et bouteilles (avec le volume) pour les diluants
+const artTxt = (art, v) => !STOCK_ARTS[art].vol ? nf.format(Math.round(v)) : STOCK_ARTS[art].cond && v > 0 && v >= STOCK_ARTS[art].cond.ml ? `${condTxt(art, v)} (${volTxt(v)})` : volTxt(v);
 const jourNum = k => dateCle(k).toLocaleDateString('fr-FR', { day: '2-digit', month: '2-digit', year: 'numeric' });
 // réglages d'un article dans un lieu (reprend le diluant saisi avec la première version de l'onglet)
 function cfgArt(lieu, art) {
@@ -1084,12 +1095,14 @@ function etatArticle(lieu, art, jours) {
     niveau: reste <= 0 ? 'err' : (j !== null && j < STOCK_ALERTE) ? 'warn' : '' };
 }
 
-function articleHtml(lieu, art, jours, reserve) {
+function articleHtml(lieu, art, jours, reserve, debit) {
   const A = STOCK_ARTS[art], e = etatArticle(lieu, art, jours), ferme = !!lieu.tubes;
   const titre = `${A.ico} ${esc(A.nom)}${A.sous ? ` <small>${esc(A.sous)}</small>` : ''}`;
   const unite = A.vol ? '' : art;
   const suit = art === 'tubes' || art === lieu.dil;          // article déduit automatiquement dans cette ferme
-  const moyTxt = e.moy > 0 ? `${artTxt(art, e.moy)}${A.vol ? '' : ' ' + art} par jour de récolte` : 'pas encore de récolte saisie';
+  const moyTxt = e.moy > 0 ? `${A.vol ? volTxt(e.moy) : nf.format(Math.round(e.moy)) + ' ' + art} par jour de récolte` : 'pas encore de récolte saisie';
+  const total = A.vol && e.inv ? `Total = <b>${volTxt(e.reste)}</b>, soit ` : '';
+  const jB = !ferme && debit > 0 && e.inv ? e.reste / debit : null;       // bureau : jours de récolte au rythme des fermes
   const d = `data-lieu="${lieu.id}" data-art="${art}"`;
   const bTr = ferme ? `<button class="btn" data-act="tr" ${d}>🚚 Recevoir du bureau</button>` : `<button class="btn" data-act="tr" ${d}>🚚 Transférer vers une ferme</button>`;
   if (!e.inv) return `<div class="st-art vide"><div class="t">${titre}</div>
@@ -1097,21 +1110,23 @@ function articleHtml(lieu, art, jours, reserve) {
       ${ferme && suit ? `<div class="lignes"><div class="mut">Consommation : ${moyTxt}</div></div>` : ''}
       <div class="act"><button class="btn plein" data-act="inv" ${d}>📦 Saisir le stock</button></div></div>`;
   const j = e.joursRestants;
+  const jours2 = x => x < 1 ? "moins d'un jour de récolte" : `environ <b>${n0(Math.floor(x))} jour${Math.floor(x) > 1 ? 's' : ''} de récolte</b>`;
   const pc = e.depart > 0 ? Math.max(0, Math.min(100, e.reste / e.depart * 100)) : 0;
   const dispo = reserve && reserve.inv ? ` Au bureau : <b>${artTxt(art, reserve.reste)}</b>.` : '';
   const autonomie = e.reste <= 0 ? `<b style="color:var(--err)">Stock épuisé ou à recompter.</b>${ferme ? dispo : ''}`
-    : !ferme ? 'Réserve : ne baisse que par transfert vers une ferme.'
+    : !ferme ? (jB !== null ? (total ? total : 'Réserve : ') + `${jours2(jB)} au rythme des fermes` + ' (' + (A.vol ? volTxt(debit) : nf.format(Math.round(debit)) + ' ' + art) + ' par jour).'
+        : (total ? `Total = <b>${volTxt(e.reste)}</b>. ` : '') + 'Réserve : ne baisse que par transfert vers une ferme.')
     : !suit ? 'Pas de déduction automatique pour cet article.'
-    : j === null ? 'Autonomie inconnue (pas encore de récolte saisie)'
-    : j < 1 ? `Reste <b>moins d'un jour de récolte</b> · ${moyTxt}.${dispo}`
-    : `Reste environ <b>${n0(Math.floor(j))} jour${Math.floor(j) > 1 ? 's' : ''} de récolte</b> · ${moyTxt}${e.niveau === 'warn' ? '.' + dispo : ''}`;
+    : j === null ? (total ? `Total = <b>${volTxt(e.reste)}</b>. ` : '') + 'Autonomie inconnue (pas encore de récolte saisie)'
+    : (total ? total : 'Reste ') + `${jours2(j)} · ${moyTxt}${j < 1 || e.niveau === 'warn' ? '.' + dispo : ''}`;
   const mvtHtml = e.mvt.map(m => {
     const autre = lieuDe(m.lieu), q = `<b>${artTxt(art, Math.abs(m.qte))}</b>`, quand = m.date ? ' le ' + jourNum(m.date) : '';
     const txt = m.type === 'tr' ? (m.qte < 0 ? `→ Transféré vers ${esc(autre ? autre.nom : m.lieu)} : ${q}` : `← Reçu du ${esc(autre ? autre.nom.toLowerCase() : m.lieu)} : ${q}`) : `+ Livraison : ${q}`;
     return `<div class="mut">${txt}${quand} <button class="st-x" data-act="supmvt" ${d} data-k="${esc(m.k)}" title="Supprimer ce mouvement">✕</button></div>`;
   }).join('');
   return `<div class="st-art ${e.niveau}"><div class="t">${titre}</div>
-    <div class="v">${artTxt(art, e.reste)}<small>${unite ? unite + ' ' : ''}en stock</small></div>
+    ${A.cond && e.reste > 0 ? `<div class="v" style="font-size:28px">${condTxt(art, e.reste)}</div><div class="mut" style="font-size:12.5px">en stock · carton de ${A.cond.par} bouteilles × ${A.cond.ml} ml</div>`
+      : `<div class="v">${artTxt(art, e.reste)}<small>${unite ? unite + ' ' : ''}en stock</small></div>`}
     <div class="st-jauge"><i style="width:${pc.toFixed(1)}%"></i></div>
     <div class="lignes">
       <div>${autonomie}</div>
@@ -1126,10 +1141,13 @@ function rendreStock() {
   const bureau = lieuDe('BUREAU'), conso = {}, etats = {};
   STOCK_LIEUX.forEach(l => { conso[l.id] = consoLieu(l); etats[l.id] = {}; l.arts.forEach(a => { etats[l.id][a] = etatArticle(l, a, conso[l.id]); }); });
   // vue d'ensemble : une ligne par article, une colonne par lieu
+  const vueTxt = (a, v) => STOCK_ARTS[a].cond && v > 0 ? `${condTxt(a, v, true)}<br><span class="mut" style="font-weight:500;font-size:12px">${volTxt(v)}</span>` : artTxt(a, v);
+  const debits = {};      // consommation moyenne des fermes par article, pour l'autonomie de la réserve
+  STOCK_LIEUX.filter(l => l.tubes).forEach(l => l.arts.forEach(a => { debits[a] = (debits[a] || 0) + (etats[l.id][a].moy || 0); }));
   const cellule = (l, a) => {
     if (!l.arts.includes(a)) return '<td class="mut">—</td>';
     const e = etats[l.id][a];
-    return e.inv ? `<td class="${e.niveau}">${artTxt(a, e.reste)}</td>` : '<td class="mut">à saisir</td>';
+    return e.inv ? `<td class="${e.niveau}">${vueTxt(a, e.reste)}</td>` : '<td class="mut">à saisir</td>';
   };
   const vue = `<div class="bloc"><div class="entete-bloc"><h3>Vue d'ensemble</h3><span class="mut" style="font-size:13px">stock réel de chaque lieu</span></div>
     <div class="table-l"><table class="st-vue">
@@ -1137,7 +1155,7 @@ function rendreStock() {
       <tbody>${Object.keys(STOCK_ARTS).map(a => {
         const connus = STOCK_LIEUX.filter(l => l.arts.includes(a) && etats[l.id][a].inv);
         return `<tr><td><b>${STOCK_ARTS[a].ico} ${esc(STOCK_ARTS[a].nom)}</b></td>${STOCK_LIEUX.map(l => cellule(l, a)).join('')}
-          <td><b>${connus.length ? artTxt(a, connus.reduce((s, l) => s + etats[l.id][a].reste, 0)) : '—'}</b></td></tr>`;
+          <td><b>${connus.length ? vueTxt(a, connus.reduce((s, l) => s + etats[l.id][a].reste, 0)) : '—'}</b></td></tr>`;
       }).join('')}</tbody>
     </table></div></div>`;
   $('sSites').innerHTML = vue + STOCK_LIEUX.map(lieu => {
@@ -1147,7 +1165,7 @@ function rendreStock() {
     return `<div class="bloc">
       <div class="entete-bloc"><h3>${esc(lieu.nom)} <span class="mut" style="font-weight:500">· ${esc(lieu.sous)}</span></h3>
         ${ferme ? `<span class="mut" style="font-size:13px">Aujourd'hui : ${auj ? `<b>${n0(auj.tubes)}</b> tube${auj.tubes > 1 ? 's' : ''} · <b>${volTxt(auj[lieu.dil])}</b> de ${esc(dilNom.toLowerCase())}` : 'rien de saisi pour l\'instant'}</span>` : ''}</div>
-      <div class="st-arts">${lieu.arts.map(a => articleHtml(lieu, a, jours, ferme ? etats.BUREAU[a] : null)).join('')}</div>
+      <div class="st-arts">${lieu.arts.map(a => articleHtml(lieu, a, jours, ferme ? etats.BUREAU[a] : null, debits[a] || 0)).join('')}</div>
       ${ferme ? `<details class="st-det" data-lieu="${lieu.id}"${stockOuverts.has(lieu.id) ? ' open' : ''}><summary>Consommation jour par jour</summary>
         <div class="table-l"><table>
           <thead><tr><th>Date</th><th>Tubes</th><th>${esc(dilNom)}</th><th>ml par tube</th></tr></thead>
@@ -1195,7 +1213,10 @@ $('sSites').addEventListener('click', e => {
   $('sQteL').textContent = act === 'def' ? 'Millilitres de diluant par tube' : estVol ? 'Quantité' : `Nombre de ${art}`;
   $('sUnite').hidden = !(estVol && act !== 'def');
   $('sDuo').style.gridTemplateColumns = $('sUnite').hidden ? '1fr' : '';
-  $('sUnite').value = '1';
+  const cd = A.cond;
+  $('sUnite').innerHTML = (cd ? `<option value="${cd.par * cd.ml}">cartons</option><option value="${cd.ml}">bouteilles</option>` : '') + '<option value="1">ml</option><option value="1000">litres</option>';
+  $('sUnite').value = cd ? String(ferme ? cd.ml : cd.par * cd.ml) : '1';
+  $('sDlgAide').textContent += cd && act !== 'def' ? ` Un carton = ${cd.par} bouteilles de ${cd.ml} ml.` : '';
   $('sQte').value = act === 'def' ? dilDefaut(lieu) : '';
   $('sQte').step = estVol ? 'any' : '1';
   $('sVersBloc').hidden = !(act === 'tr' && !ferme);
