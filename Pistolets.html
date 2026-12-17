@@ -220,6 +220,11 @@ td.g, th.g { text-align: left; }
 .st-art .act .btn { padding: 6px 10px; font-size: 13.5px; }
 .st-x { border: 0; background: transparent; color: var(--gris); padding: 0 4px; font-size: 13px; }
 .st-x:hover { color: var(--err); }
+table.st-vue td, table.st-vue th { text-align: right; }
+table.st-vue td:first-child, table.st-vue th:first-child { text-align: left; }
+table.st-vue tbody tr { cursor: default; }
+table.st-vue td.warn { color: var(--warn); font-weight: 700; }
+table.st-vue td.err { color: var(--err); font-weight: 700; }
 details.st-det { margin-top: 12px; }
 details.st-det summary { cursor: pointer; font-weight: 600; color: var(--navy); font-size: 14px; padding: 4px 0; }
 details.st-det tbody tr { cursor: default; }
@@ -333,8 +338,8 @@ dialog.st-dlg .bas .btn { flex: 1; padding: 10px; }
   </section>
 
   <section id="vueStock" hidden>
-    <div class="barre"><h2>📦 Stock · tubes et diluant</h2></div>
-    <p class="mut" style="margin:-4px 0 12px;font-size:13px">Le stock baisse tout seul chaque jour, d'après les tubes et le diluant par tube saisis dans Semence 33 et Semence 40.</p>
+    <div class="barre"><h2>📦 Stock · bureau et fermes</h2></div>
+    <p class="mut" style="margin:-4px 0 12px;font-size:13px">Le stock des fermes baisse tout seul chaque jour, d'après les tubes et le diluant saisis dans leur app Semence. Le bureau est la réserve : il ne bouge que par livraison ou transfert vers une ferme.</p>
     <div id="sSites"></div>
   </section>
 </main>
@@ -347,6 +352,10 @@ dialog.st-dlg .bas .btn { flex: 1; padding: 10px; }
     <div class="duo" id="sDuo">
       <input type="number" id="sQte" min="0" step="any" inputmode="decimal" required>
       <select id="sUnite"><option value="1">ml</option><option value="1000">litres</option></select>
+    </div>
+    <div id="sVersBloc">
+      <label for="sVers">Vers</label>
+      <select id="sVers"></select>
     </div>
     <div id="sDateBloc">
       <label for="sDate">Date</label>
@@ -967,54 +976,69 @@ function graphe(id, labels, datasets, legende) {
   });
 }
 
-// ===== STOCK (tubes et diluant) =====
-// Le stock est déduit des saisies des apps Semence : nombre de tubes par allée (tubes/… et tubesSG/…) et détail de la
-// saisie par dessin (tubesDetail/… et tubesDetailSG/… : tubes pleins, tube de fin de rangée, ml de diluant par tube).
-// pistolets_stock/<site>/<article>/inv = { date, qte, apres, t } : dernier inventaire (qte en tubes ou en ml)
-// pistolets_stock/<site>/<article>/liv/<clé> = { date, qte, t }   : livraisons ajoutées après cet inventaire
-// pistolets_stock/<site>/dilDefaut = ml de diluant par tube quand la saisie n'a pas de détail (anciennes saisies)
-// Les tubes sont un seul stock commun aux deux sites (pistolets_stock/COMMUN/tubes) ; le diluant est suivi par site.
-const STOCK_SITES = [
-  { id: 'G33', nom: 'Gironde · NT et NV', app: 'Semence 33', tubes: 'tubes', detail: 'tubesDetail', dil: 'Diluant', dilSous: 'sans antibiotique' },
-  { id: 'SG', nom: 'Landes · SG', app: 'Semence 40', tubes: 'tubesSG', detail: 'tubesDetailSG', dil: 'Canadyl', dilSous: 'diluant avec antibiotique' }
+// ===== STOCK (bureau + fermes) =====
+// Trois lieux : le BUREAU (réserve : tubes, paillettes, Diluant, Canadyl), NT (tubes, Diluant) et SG (tubes, Canadyl, paillettes).
+// Le stock d'une ferme est déduit chaque jour des saisies de son app Semence : nombre de tubes par allée (tubes/… ou tubesSG/…)
+// et détail de la saisie par dessin (tubesDetail/… ou tubesDetailSG/… : tubes pleins, tube de fin de rangée, ml de diluant par tube).
+// Le bureau n'a pas de consommation : il ne bouge que par inventaire, livraison ou transfert vers une ferme.
+// pistolets_stock/<lieu>/<article>/inv = { date, qte, apres, t } : dernier inventaire (qte en unités ou en ml)
+// pistolets_stock/<lieu>/<article>/mvt/<clé> = { type: 'liv' | 'tr', qte (signée), lieu (autre lieu d'un transfert), date, t }
+//   un transfert écrit la même clé des deux côtés (−qte au départ, +qte à l'arrivée) ; seuls les mouvements postérieurs à l'inventaire comptent
+// pistolets_stock/<lieu>/dilDefaut = ml de diluant par tube quand la saisie n'a pas de détail (anciennes saisies)
+const STOCK_ARTS = {
+  tubes: { nom: 'Tubes', sous: '', ico: '🧪', vol: false },
+  paillettes: { nom: 'Paillettes', sous: '', ico: '🧫', vol: false },
+  diluant: { nom: 'Diluant', sous: 'sans antibiotique', ico: '💧', vol: true },
+  canadyl: { nom: 'Canadyl', sous: 'diluant avec antibiotique', ico: '💧', vol: true }
+};
+const STOCK_LIEUX = [
+  { id: 'BUREAU', nom: 'Bureau', sous: 'réserve', arts: ['tubes', 'paillettes', 'diluant', 'canadyl'] },
+  { id: 'NT', nom: 'NT', sous: 'Semence 33', arts: ['tubes', 'diluant'], app: 'Semence 33', tubes: 'tubes', detail: 'tubesDetail', dil: 'diluant', ancien: 'G33' },
+  { id: 'SG', nom: 'SG', sous: 'Semence 40', arts: ['tubes', 'canadyl', 'paillettes'], app: 'Semence 40', tubes: 'tubesSG', detail: 'tubesDetailSG', dil: 'canadyl', ancien: 'SG' }
 ];
-const STOCK_TUBES = { id: 'COMMUN', nom: 'commun aux deux sites', app: '', dil: '', dilSous: '' };
+const lieuDe = id => STOCK_LIEUX.find(l => l.id === id);
 const STOCK_FENETRE = 45;      // jours de saisies lus au minimum (moyenne et tableau)
 const STOCK_MOY = 14;          // moyenne par jour : sur les 14 derniers jours de récolte
 const STOCK_ALERTE = 7;        // orange quand il reste moins de 7 jours de récolte
 const DIL_DEFAUT = 6;
 let stock = {};                // pistolets_stock
-const semence = {};            // semence[site] = { tubes: {date: {allée: n}}, detail: {date: {allée: {...}}}, debut }
+const semence = {};            // semence[lieu] = { tubes: {date: {allée: n}}, detail: {date: {allée: {...}}}, debut }
 const stockOuverts = new Set();
 const r2 = x => Math.round(x * 100) / 100;
 const volTxt = v => Math.abs(v) >= 1000 ? (v / 1000).toLocaleString('fr-FR', { maximumFractionDigits: 2 }) + ' L' : nf.format(Math.round(v)) + ' ml';
-const artTxt = (art, v) => art === 'tubes' ? nf.format(Math.round(v)) : volTxt(v);
+const artTxt = (art, v) => STOCK_ARTS[art].vol ? volTxt(v) : nf.format(Math.round(v));
 const jourNum = k => dateCle(k).toLocaleDateString('fr-FR', { day: '2-digit', month: '2-digit', year: 'numeric' });
-const cfgArt = (site, art) => ((stock[site.id] || {})[art]) || {};
-const dilDefaut = site => { const v = Number((stock[site.id] || {}).dilDefaut); return v > 0 ? v : DIL_DEFAUT; };
+// réglages d'un article dans un lieu (reprend le diluant saisi avec la première version de l'onglet)
+function cfgArt(lieu, art) {
+  const c = (stock[lieu.id] || {})[art] || {};
+  if (c.inv || !lieu.ancien || art !== lieu.dil || (lieu.ancien === lieu.id && art === 'diluant')) return c;
+  const v = (stock[lieu.ancien] || {}).diluant;
+  return v && v.inv ? { ...c, inv: v.inv } : c;
+}
+const dilDefaut = lieu => { const v = Number((stock[lieu.id] || {}).dilDefaut) || Number((stock[lieu.ancien] || {}).dilDefaut); return v > 0 ? v : DIL_DEFAUT; };
 
-function stockDebut(site) {
+function stockDebut(lieu) {
   let d = decaler(cleAujourdhui, -STOCK_FENETRE);
-  [cfgArt(STOCK_TUBES, 'tubes').inv, cfgArt(site, 'diluant').inv].forEach(inv => { if (inv && inv.date && inv.date < d) d = inv.date; });
+  lieu.arts.forEach(a => { const inv = cfgArt(lieu, a).inv; if (inv && inv.date && inv.date < d) d = inv.date; });
   return d;
 }
 function suivreSemence() {
   if (!db) return;
-  STOCK_SITES.forEach(site => {
-    const d = stockDebut(site), o = semence[site.id] = semence[site.id] || { tubes: {}, detail: {}, debut: '' };
+  STOCK_LIEUX.filter(l => l.tubes).forEach(lieu => {
+    const d = stockDebut(lieu), o = semence[lieu.id] = semence[lieu.id] || { tubes: {}, detail: {}, debut: '' };
     if (o.debut === d) return;
     o.debut = d;
-    abonner('st_t_' + site.id, db.ref(site.tubes).orderByKey().startAt(d), v => { o.tubes = v || {}; if (estStock()) rendreStock(); });
-    abonner('st_d_' + site.id, db.ref(site.detail).orderByKey().startAt(d), v => { o.detail = v || {}; if (estStock()) rendreStock(); });
+    abonner('st_t_' + lieu.id, db.ref(lieu.tubes).orderByKey().startAt(d), v => { o.tubes = v || {}; if (estStock()) rendreStock(); });
+    abonner('st_d_' + lieu.id, db.ref(lieu.detail).orderByKey().startAt(d), v => { o.detail = v || {}; if (estStock()) rendreStock(); });
   });
 }
 function arreterSemence() {
-  STOCK_SITES.forEach(site => { desabonner('st_t_' + site.id); desabonner('st_d_' + site.id); if (semence[site.id]) semence[site.id].debut = ''; });
+  STOCK_LIEUX.filter(l => l.tubes).forEach(lieu => { desabonner('st_t_' + lieu.id); desabonner('st_d_' + lieu.id); if (semence[lieu.id]) semence[lieu.id].debut = ''; });
 }
 // Tubes et diluant consommés un jour donné.
 // Saisie par dessin : tubes entamés dans l'allée = tubes pleins + tube de fin de rangée ; chacun a reçu sa dose de diluant
 // (le tube de la rangée d'avant, que l'on finit de remplir, a déjà été compté dans l'allée précédente).
-// Saisie sans détail : nombre de tubes arrondi au tube entier au-dessus, diluant par défaut du site.
+// Saisie sans détail : nombre de tubes arrondi au tube entier au-dessus, diluant par défaut du lieu.
 function consoJour(tubesJ, detJ, dilDef) {
   let tubes = 0, dil = 0, sansDetail = 0;
   Object.keys(tubesJ || {}).forEach(al => {
@@ -1029,125 +1053,157 @@ function consoJour(tubesJ, detJ, dilDef) {
   });
   const n = Math.ceil(sansDetail - 1e-6);
   if (n > 0) { tubes += n; dil += n * dilDef; }
-  return { tubes, diluant: r2(dil) };
+  return { tubes, dil: r2(dil) };
 }
-function consoSite(site) {
-  const o = semence[site.id] || { tubes: {}, detail: {} }, def = dilDefaut(site), jours = {};
+// consommation d'un lieu, par jour : { date: { tubes, <diluant du lieu> } } ; vide pour le bureau
+function consoLieu(lieu) {
+  const jours = {};
+  if (!lieu.tubes) return jours;
+  const o = semence[lieu.id] || { tubes: {}, detail: {} }, def = dilDefaut(lieu);
   Object.keys(o.tubes || {}).forEach(k => {
     if (!/^\d{4}-\d{2}-\d{2}$/.test(k) || k > cleAujourdhui) return;
     const c = consoJour(o.tubes[k], (o.detail || {})[k], def);
-    if (c.tubes || c.diluant) jours[k] = c;
+    if (c.tubes || c.dil) jours[k] = { tubes: c.tubes, [lieu.dil]: c.dil };
   });
   return jours;
 }
-function etatArticle(site, art, jours) {
-  const cfg = cfgArt(site, art), inv = cfg.inv;
+function etatArticle(lieu, art, jours) {
+  const cfg = cfgArt(lieu, art), inv = cfg.inv;
   const actifs = Object.keys(jours).filter(k => jours[k][art] > 0).sort();
   const derniers = actifs.slice(-STOCK_MOY);
   const moy = derniers.length ? derniers.reduce((s, k) => s + jours[k][art], 0) / derniers.length : 0;
   if (!inv || !inv.date || !isFinite(inv.qte)) return { inv: null, moy };
   const compte = k => k > inv.date || (k === inv.date && !inv.apres);
   const conso = actifs.filter(compte).reduce((s, k) => s + jours[k][art], 0);
-  const liv = Object.entries(cfg.liv || {}).map(([k, l]) => ({ k, ...l })).filter(l => (l.t || 0) > (inv.t || 0) && isFinite(l.qte)).sort((a, b) => (a.t || 0) - (b.t || 0));
-  const entrees = liv.reduce((s, l) => s + Number(l.qte), 0);
-  const reste = r2(Number(inv.qte) + entrees - conso);
-  return { inv, liv, entrees, conso: r2(conso), reste, moy, joursRestants: moy > 0 ? reste / moy : null, depart: Number(inv.qte) + entrees };
+  const mvt = Object.entries(cfg.mvt || {}).map(([k, m]) => ({ k, ...m })).filter(m => (m.t || 0) > (inv.t || 0) && isFinite(m.qte)).sort((a, b) => (a.t || 0) - (b.t || 0));
+  const entrees = mvt.filter(m => m.qte > 0).reduce((s, m) => s + Number(m.qte), 0);
+  const sorties = mvt.filter(m => m.qte < 0).reduce((s, m) => s - Number(m.qte), 0);
+  const reste = r2(Number(inv.qte) + entrees - sorties - conso);
+  const j = moy > 0 ? reste / moy : null;
+  return { inv, mvt, conso: r2(conso), reste, moy, joursRestants: j, depart: Number(inv.qte) + entrees,
+    niveau: reste <= 0 ? 'err' : (j !== null && j < STOCK_ALERTE) ? 'warn' : '' };
 }
 
-function articleHtml(site, art, jours) {
-  const e = etatArticle(site, art, jours);
-  const titre = art === 'tubes' ? `🧪 Tubes <small>stock commun aux deux sites</small>` : `💧 ${esc(site.dil)} <small>${esc(site.dilSous)}</small>`;
-  const unite = art === 'tubes' ? 'tubes' : '';
-  const moyTxt = e.moy > 0 ? `${artTxt(art, e.moy)}${art === 'tubes' ? ' tubes' : ''} par jour de récolte` : 'pas encore de récolte saisie';
-  const d = `data-site="${site.id}" data-art="${art}"`;
+function articleHtml(lieu, art, jours, reserve) {
+  const A = STOCK_ARTS[art], e = etatArticle(lieu, art, jours), ferme = !!lieu.tubes;
+  const titre = `${A.ico} ${esc(A.nom)}${A.sous ? ` <small>${esc(A.sous)}</small>` : ''}`;
+  const unite = A.vol ? '' : art;
+  const suit = art === 'tubes' || art === lieu.dil;          // article déduit automatiquement dans cette ferme
+  const moyTxt = e.moy > 0 ? `${artTxt(art, e.moy)}${A.vol ? '' : ' ' + art} par jour de récolte` : 'pas encore de récolte saisie';
+  const d = `data-lieu="${lieu.id}" data-art="${art}"`;
+  const bTr = ferme ? `<button class="btn" data-act="tr" ${d}>🚚 Recevoir du bureau</button>` : `<button class="btn" data-act="tr" ${d}>🚚 Transférer vers une ferme</button>`;
   if (!e.inv) return `<div class="st-art vide"><div class="t">${titre}</div>
       <div class="v" style="font-size:22px;color:var(--gris)">Stock non renseigné</div>
-      <div class="lignes"><div class="mut">Consommation : ${moyTxt}</div></div>
+      ${ferme && suit ? `<div class="lignes"><div class="mut">Consommation : ${moyTxt}</div></div>` : ''}
       <div class="act"><button class="btn plein" data-act="inv" ${d}>📦 Saisir le stock</button></div></div>`;
   const j = e.joursRestants;
-  const cls = e.reste <= 0 ? 'err' : (j !== null && j < STOCK_ALERTE) ? 'warn' : '';
   const pc = e.depart > 0 ? Math.max(0, Math.min(100, e.reste / e.depart * 100)) : 0;
-  const autonomie = e.reste <= 0 ? '<b style="color:var(--err)">Stock épuisé ou à recompter</b>'
+  const dispo = reserve && reserve.inv ? ` Au bureau : <b>${artTxt(art, reserve.reste)}</b>.` : '';
+  const autonomie = e.reste <= 0 ? `<b style="color:var(--err)">Stock épuisé ou à recompter.</b>${ferme ? dispo : ''}`
+    : !ferme ? 'Réserve : ne baisse que par transfert vers une ferme.'
+    : !suit ? 'Pas de déduction automatique pour cet article.'
     : j === null ? 'Autonomie inconnue (pas encore de récolte saisie)'
-    : j < 1 ? `Reste <b>moins d'un jour de récolte</b> · ${moyTxt}`
-    : `Reste environ <b>${n0(Math.floor(j))} jour${Math.floor(j) > 1 ? 's' : ''} de récolte</b> · ${moyTxt}`;
-  return `<div class="st-art ${cls}"><div class="t">${titre}</div>
+    : j < 1 ? `Reste <b>moins d'un jour de récolte</b> · ${moyTxt}.${dispo}`
+    : `Reste environ <b>${n0(Math.floor(j))} jour${Math.floor(j) > 1 ? 's' : ''} de récolte</b> · ${moyTxt}${e.niveau === 'warn' ? '.' + dispo : ''}`;
+  const mvtHtml = e.mvt.map(m => {
+    const autre = lieuDe(m.lieu), q = `<b>${artTxt(art, Math.abs(m.qte))}</b>`, quand = m.date ? ' le ' + jourNum(m.date) : '';
+    const txt = m.type === 'tr' ? (m.qte < 0 ? `→ Transféré vers ${esc(autre ? autre.nom : m.lieu)} : ${q}` : `← Reçu du ${esc(autre ? autre.nom.toLowerCase() : m.lieu)} : ${q}`) : `+ Livraison : ${q}`;
+    return `<div class="mut">${txt}${quand} <button class="st-x" data-act="supmvt" ${d} data-k="${esc(m.k)}" title="Supprimer ce mouvement">✕</button></div>`;
+  }).join('');
+  return `<div class="st-art ${e.niveau}"><div class="t">${titre}</div>
     <div class="v">${artTxt(art, e.reste)}<small>${unite ? unite + ' ' : ''}en stock</small></div>
     <div class="st-jauge"><i style="width:${pc.toFixed(1)}%"></i></div>
     <div class="lignes">
       <div>${autonomie}</div>
-      <div class="mut">Inventaire : <b>${artTxt(art, e.inv.qte)}</b> le ${jourNum(e.inv.date)} (${e.inv.apres ? 'après' : 'avant'} la récolte)</div>
-      ${e.liv.map(l => `<div class="mut">+ Livraison : <b>${artTxt(art, l.qte)}</b>${l.date ? ' le ' + jourNum(l.date) : ''}
-        <button class="st-x" data-act="supliv" ${d} data-k="${esc(l.k)}" title="Supprimer cette livraison">✕</button></div>`).join('')}
-      <div class="mut">− Consommé depuis : <b>${artTxt(art, e.conso)}</b></div>
+      <div class="mut">Inventaire : <b>${artTxt(art, e.inv.qte)}</b> le ${jourNum(e.inv.date)}${ferme && suit ? ` (${e.inv.apres ? 'après' : 'avant'} la récolte)` : ''}</div>
+      ${mvtHtml}
+      ${ferme && suit ? `<div class="mut">− Consommé depuis : <b>${artTxt(art, e.conso)}</b></div>` : ''}
     </div>
-    <div class="act"><button class="btn" data-act="liv" ${d}>➕ Livraison</button><button class="btn" data-act="inv" ${d}>📦 Refaire l'inventaire</button></div></div>`;
+    <div class="act">${ferme ? '' : `<button class="btn" data-act="liv" ${d}>➕ Livraison</button>`}${bTr}<button class="btn" data-act="inv" ${d}>📦 Refaire l'inventaire</button></div></div>`;
 }
 function rendreStock() {
   if (!estStock()) return;
-  const parSite = {}, tous = {};
-  STOCK_SITES.forEach(site => {
-    parSite[site.id] = consoSite(site);
-    Object.entries(parSite[site.id]).forEach(([k, c]) => { tous[k] = tous[k] || { tubes: 0, diluant: 0 }; tous[k].tubes += c.tubes; });
-  });
-  const aujTubes = STOCK_SITES.map(site => `${esc(site.app)} <b>${n0((parSite[site.id][cleAujourdhui] || {}).tubes || 0)}</b>`).join(' · ');
-  $('sSites').innerHTML = `<div class="bloc">
-      <div class="entete-bloc"><h3>Tubes <span class="mut" style="font-weight:500">· les deux sites</span></h3>
-        <span class="mut" style="font-size:13px">Tubes entamés aujourd'hui : ${aujTubes}</span></div>
-      <div class="st-arts">${articleHtml(STOCK_TUBES, 'tubes', tous)}</div>
-    </div>` + STOCK_SITES.map(site => {
-    const jours = parSite[site.id], auj = jours[cleAujourdhui];
+  const bureau = lieuDe('BUREAU'), conso = {}, etats = {};
+  STOCK_LIEUX.forEach(l => { conso[l.id] = consoLieu(l); etats[l.id] = {}; l.arts.forEach(a => { etats[l.id][a] = etatArticle(l, a, conso[l.id]); }); });
+  // vue d'ensemble : une ligne par article, une colonne par lieu
+  const cellule = (l, a) => {
+    if (!l.arts.includes(a)) return '<td class="mut">—</td>';
+    const e = etats[l.id][a];
+    return e.inv ? `<td class="${e.niveau}">${artTxt(a, e.reste)}</td>` : '<td class="mut">à saisir</td>';
+  };
+  const vue = `<div class="bloc"><div class="entete-bloc"><h3>Vue d'ensemble</h3><span class="mut" style="font-size:13px">stock réel de chaque lieu</span></div>
+    <div class="table-l"><table class="st-vue">
+      <thead><tr><th>Article</th>${STOCK_LIEUX.map(l => `<th>${esc(l.nom)}</th>`).join('')}<th>Total</th></tr></thead>
+      <tbody>${Object.keys(STOCK_ARTS).map(a => {
+        const connus = STOCK_LIEUX.filter(l => l.arts.includes(a) && etats[l.id][a].inv);
+        return `<tr><td><b>${STOCK_ARTS[a].ico} ${esc(STOCK_ARTS[a].nom)}</b></td>${STOCK_LIEUX.map(l => cellule(l, a)).join('')}
+          <td><b>${connus.length ? artTxt(a, connus.reduce((s, l) => s + etats[l.id][a].reste, 0)) : '—'}</b></td></tr>`;
+      }).join('')}</tbody>
+    </table></div></div>`;
+  $('sSites').innerHTML = vue + STOCK_LIEUX.map(lieu => {
+    const jours = conso[lieu.id], auj = jours[cleAujourdhui], ferme = !!lieu.tubes;
     const lignes = Object.keys(jours).sort().reverse().slice(0, 31);
+    const dilNom = ferme ? STOCK_ARTS[lieu.dil].nom : '';
     return `<div class="bloc">
-      <div class="entete-bloc"><h3>${esc(site.nom)} <span class="mut" style="font-weight:500">· ${esc(site.app)}</span></h3>
-        <span class="mut" style="font-size:13px">Aujourd'hui : ${auj ? `<b>${n0(auj.tubes)}</b> tube${auj.tubes > 1 ? 's' : ''} · <b>${volTxt(auj.diluant)}</b> de ${esc(site.dil.toLowerCase())}` : 'rien de saisi pour l\'instant'}</span></div>
-      <div class="st-arts">${articleHtml(site, 'diluant', jours)}</div>
-      <details class="st-det" data-site="${site.id}"${stockOuverts.has(site.id) ? ' open' : ''}><summary>Consommation jour par jour</summary>
+      <div class="entete-bloc"><h3>${esc(lieu.nom)} <span class="mut" style="font-weight:500">· ${esc(lieu.sous)}</span></h3>
+        ${ferme ? `<span class="mut" style="font-size:13px">Aujourd'hui : ${auj ? `<b>${n0(auj.tubes)}</b> tube${auj.tubes > 1 ? 's' : ''} · <b>${volTxt(auj[lieu.dil])}</b> de ${esc(dilNom.toLowerCase())}` : 'rien de saisi pour l\'instant'}</span>` : ''}</div>
+      <div class="st-arts">${lieu.arts.map(a => articleHtml(lieu, a, jours, ferme ? etats.BUREAU[a] : null)).join('')}</div>
+      ${ferme ? `<details class="st-det" data-lieu="${lieu.id}"${stockOuverts.has(lieu.id) ? ' open' : ''}><summary>Consommation jour par jour</summary>
         <div class="table-l"><table>
-          <thead><tr><th>Date</th><th>Tubes</th><th>${esc(site.dil)}</th><th>ml par tube</th></tr></thead>
-          <tbody>${lignes.length ? lignes.map(k => `<tr><td>${jourCourt(k)}</td><td><b>${n0(jours[k].tubes)}</b></td><td>${volTxt(jours[k].diluant)}</td>
-            <td>${jours[k].tubes ? (jours[k].diluant / jours[k].tubes).toLocaleString('fr-FR', { maximumFractionDigits: 1 }) : '—'}</td></tr>`).join('')
-            : `<tr><td colspan="4" class="vide">Aucun tube saisi dans ${esc(site.app)} sur la période.</td></tr>`}</tbody>
+          <thead><tr><th>Date</th><th>Tubes</th><th>${esc(dilNom)}</th><th>ml par tube</th></tr></thead>
+          <tbody>${lignes.length ? lignes.map(k => `<tr><td>${jourCourt(k)}</td><td><b>${n0(jours[k].tubes)}</b></td><td>${volTxt(jours[k][lieu.dil])}</td>
+            <td>${jours[k].tubes ? (jours[k][lieu.dil] / jours[k].tubes).toLocaleString('fr-FR', { maximumFractionDigits: 1 }) : '—'}</td></tr>`).join('')
+            : `<tr><td colspan="4" class="vide">Aucun tube saisi dans ${esc(lieu.app)} sur la période.</td></tr>`}</tbody>
         </table></div>
-        <p class="mut" style="font-size:12px;margin:8px 0 0">Un tube compté = un tube entamé (tubes pleins + tube de fin de rangée), avec sa dose de ${esc(site.dil.toLowerCase())}.
-          Pour une saisie sans détail du diluant, l'appli compte <b>${dilDefaut(site).toLocaleString('fr-FR')} ml</b> par tube.
-          <button class="btn" data-act="def" data-site="${site.id}" style="padding:2px 8px;font-size:12px">Modifier</button></p>
-      </details>
+        <p class="mut" style="font-size:12px;margin:8px 0 0">Un tube compté = un tube entamé (tubes pleins + tube de fin de rangée), avec sa dose de ${esc(dilNom.toLowerCase())}.
+          Pour une saisie sans détail du diluant, l'appli compte <b>${dilDefaut(lieu).toLocaleString('fr-FR')} ml</b> par tube.
+          <button class="btn" data-act="def" data-lieu="${lieu.id}" style="padding:2px 8px;font-size:12px">Modifier</button></p>
+      </details>` : ''}
     </div>`;
   }).join('');
 }
 $('sSites').addEventListener('toggle', e => {
   const d = e.target.closest('details.st-det');
-  if (d) { if (d.open) stockOuverts.add(d.dataset.site); else stockOuverts.delete(d.dataset.site); }
+  if (d) { if (d.open) stockOuverts.add(d.dataset.lieu); else stockOuverts.delete(d.dataset.lieu); }
 }, true);
 
-// ---- saisie : inventaire, livraison, diluant par défaut ----
-let stockSaisie = null;        // { act, site, art }
+// ---- saisie : inventaire, livraison, transfert bureau → ferme, diluant par défaut ----
+let stockSaisie = null;        // { act, lieu, art }
 const refuse = quoi => e => montrerErreur(`${quoi} : ${e.message}`);
 $('sSites').addEventListener('click', e => {
   const b = e.target.closest('button[data-act]');
   if (!b || !db) return;
-  const site = [STOCK_TUBES, ...STOCK_SITES].find(s => s.id === b.dataset.site), art = b.dataset.art, act = b.dataset.act;
-  if (!site) return;
-  if (act === 'supliv') {
-    if (confirm('Supprimer cette livraison du stock ?')) db.ref(`pistolets_stock/${site.id}/${art}/liv/${b.dataset.k}`).remove().catch(refuse('Suppression impossible'));
+  const lieu = lieuDe(b.dataset.lieu), art = b.dataset.art, act = b.dataset.act;
+  if (!lieu) return;
+  if (act === 'supmvt') {
+    const m = ((cfgArt(lieu, art).mvt) || {})[b.dataset.k];
+    if (!m || !confirm(m.type === 'tr' ? 'Annuler ce transfert ? Il sera retiré des deux stocks.' : 'Supprimer cette livraison du stock ?')) return;
+    const maj = { [`pistolets_stock/${lieu.id}/${art}/mvt/${b.dataset.k}`]: null };
+    if (m.type === 'tr' && m.lieu) maj[`pistolets_stock/${m.lieu}/${art}/mvt/${b.dataset.k}`] = null;
+    db.ref().update(maj).catch(refuse('Suppression impossible'));
     return;
   }
-  stockSaisie = { act, site, art };
-  const estVol = act === 'def' || art === 'diluant', nomArt = art === 'tubes' ? 'tubes' : site.dil;
-  $('sDlgTitre').textContent = act === 'inv' ? `Inventaire · ${nomArt} (${site.nom})` : act === 'liv' ? `Livraison · ${nomArt} (${site.nom})` : `Diluant par tube · ${site.app}`;
-  $('sDlgAide').textContent = act === 'inv' ? 'Quantité réellement en stock. L\'appli repart de ce chiffre et déduit les récoltes suivantes.'
-    : act === 'liv' ? 'Quantité reçue, ajoutée au stock actuel.' : 'Utilisé seulement pour les saisies de tubes sans détail du diluant.';
-  $('sQteL').textContent = act === 'def' ? 'Millilitres de diluant par tube' : estVol ? 'Quantité' : 'Nombre de tubes';
+  stockSaisie = { act, lieu, art };
+  const A = STOCK_ARTS[art] || {}, estVol = act === 'def' || A.vol, ferme = !!lieu.tubes;
+  const cibles = STOCK_LIEUX.filter(l => l.tubes && l.arts.includes(art));
+  $('sDlgTitre').textContent = act === 'inv' ? `Inventaire · ${A.nom} (${lieu.nom})` : act === 'liv' ? `Livraison · ${A.nom} (${lieu.nom})`
+    : act === 'tr' ? `Transfert · ${A.nom}` : `Diluant par tube · ${lieu.app}`;
+  $('sDlgAide').textContent = act === 'inv' ? 'Quantité réellement en stock. L\'appli repart de ce chiffre.'
+    : act === 'liv' ? 'Quantité reçue du fournisseur, ajoutée au stock du bureau.'
+    : act === 'tr' ? (ferme ? `Quantité sortie du bureau et ajoutée au stock de ${lieu.nom}.` : 'Quantité sortie du bureau et ajoutée au stock de la ferme choisie.')
+    : 'Utilisé seulement pour les saisies de tubes sans détail du diluant.';
+  $('sQteL').textContent = act === 'def' ? 'Millilitres de diluant par tube' : estVol ? 'Quantité' : `Nombre de ${art}`;
   $('sUnite').hidden = !(estVol && act !== 'def');
   $('sDuo').style.gridTemplateColumns = $('sUnite').hidden ? '1fr' : '';
   $('sUnite').value = '1';
-  $('sQte').value = act === 'def' ? dilDefaut(site) : '';
+  $('sQte').value = act === 'def' ? dilDefaut(lieu) : '';
   $('sQte').step = estVol ? 'any' : '1';
+  $('sVersBloc').hidden = !(act === 'tr' && !ferme);
+  $('sVers').innerHTML = cibles.map(l => `<option value="${l.id}">${esc(l.nom)}</option>`).join('');
   $('sDateBloc').hidden = act === 'def';
   $('sDate').required = act !== 'def';
   $('sDate').value = cleAujourdhui; $('sDate').max = cleAujourdhui;
-  $('sMomentBloc').hidden = act !== 'inv';
+  $('sMomentBloc').hidden = !(act === 'inv' && ferme && (art === 'tubes' || art === lieu.dil));
   $('sMoment').value = '1';
   if ($('sDlg').showModal) $('sDlg').showModal(); else $('sDlg').setAttribute('open', '');
   $('sQte').focus();
@@ -1157,15 +1213,27 @@ $('sAnnuler').onclick = fermerStockDlg;
 $('sForm').addEventListener('submit', e => {
   e.preventDefault();
   if (!stockSaisie || !db) return;
-  const { act, site, art } = stockSaisie;
+  const { act, lieu, art } = stockSaisie;
   const q = parseFloat(String($('sQte').value).replace(',', '.'));
   if (!isFinite(q) || q < 0 || (act !== 'inv' && q === 0)) { alert('Quantité à vérifier.'); return; }
   const qte = act === 'def' ? q : r2(q * ($('sUnite').hidden ? 1 : Number($('sUnite').value)));
-  const date = $('sDate').value > cleAujourdhui ? cleAujourdhui : $('sDate').value;
+  const date = $('sDate').value > cleAujourdhui ? cleAujourdhui : $('sDate').value, t = maintenant();
+  const base = `pistolets_stock/${lieu.id}/${art}`;
   let p;
-  if (act === 'def') p = db.ref(`pistolets_stock/${site.id}/dilDefaut`).set(qte);
-  else if (act === 'inv') p = db.ref(`pistolets_stock/${site.id}/${art}/inv`).set({ date, qte, apres: $('sMoment').value === '1', t: maintenant() });
-  else p = db.ref(`pistolets_stock/${site.id}/${art}/liv`).push({ date, qte, t: maintenant() });
+  if (act === 'def') p = db.ref(`pistolets_stock/${lieu.id}/dilDefaut`).set(qte);
+  else if (act === 'inv') p = db.ref(`${base}/inv`).set({ date, qte, apres: $('sMomentBloc').hidden ? true : $('sMoment').value === '1', t });
+  else if (act === 'liv') p = db.ref(`${base}/mvt`).push({ type: 'liv', qte, date, t });
+  else {
+    const de = lieuDe('BUREAU'), vers = lieu.tubes ? lieu : lieuDe($('sVers').value);
+    if (!vers) { alert('Choisis la ferme de destination.'); return; }
+    const dispo = etatArticle(de, art, {});
+    if (dispo.inv && qte > dispo.reste && !confirm(`Le bureau n'a que ${artTxt(art, dispo.reste)} en stock. Enregistrer quand même ce transfert ?`)) return;
+    const k = db.ref(`pistolets_stock/${de.id}/${art}/mvt`).push().key;
+    p = db.ref().update({
+      [`pistolets_stock/${de.id}/${art}/mvt/${k}`]: { type: 'tr', qte: -qte, lieu: vers.id, date, t },
+      [`pistolets_stock/${vers.id}/${art}/mvt/${k}`]: { type: 'tr', qte, lieu: de.id, date, t }
+    });
+  }
   p.catch(refuse('Stock non enregistré'));
   fermerStockDlg();
 });
