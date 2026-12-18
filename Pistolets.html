@@ -324,7 +324,7 @@ dialog.st-dlg .bas .btn { flex: 1; padding: 10px; }
         <div class="entete-bloc"><h3>Historique jour par jour</h3><button class="btn plein" id="bExcel">⬇ Excel</button></div>
         <div class="table-l">
           <table>
-            <thead><tr><th>Date</th><th>Canes</th><th>Début</th><th>Fin</th><th>Pauses</th><th>Travail</th><th>Cadence</th><th>Seringues</th><th id="thQui" class="g">Pistolet</th><th class="g">Doses</th></tr></thead>
+            <thead><tr><th>Date</th><th>Canes</th><th>Début</th><th>Fin</th><th>Pauses</th><th>Travail</th><th>Cadence</th><th>Seringues</th><th>Accu</th><th id="thQui" class="g">Pistolet</th><th class="g">Doses</th></tr></thead>
             <tbody id="hTable"></tbody>
           </table>
         </div>
@@ -475,6 +475,10 @@ function retirerRaz(j, z, cle) {
 }
 const recalculer = id => { bilans[id] = Object.entries(bruts[id] || {}).map(([k, j]) => lireBilan(id, k, j || {}))
   .filter(b => b.tirs || b.ser || !(raz[id] || {})[b.cle]); };      // un bilan entièrement remis à zéro disparaît
+// consommation d'accu d'un bilan réuni : "82 % → 61 %" (un seul pistolet) ou "21 points", et points pour 1000 tirs
+const accuJourTxt = r => !r.accuN ? '—' : r.accuN === 1 ? `${r.accu0} % → ${r.accu1} %` : `${r.accuPts} points`;
+const accuJourSous = r => !r.accuN ? 'envoyé par les programmes 2.11 et 2.10-S3' : r.accuPts < 0 ? 'rechargé pendant la journée'
+  : `${r.accuN === 1 ? r.accuPts + ' point' + (r.accuPts > 1 ? 's' : '') + ' · ' : r.accuN + ' pistolets · '}${r.accuTirs >= 100 ? (r.accuPts * 1000 / r.accuTirs).toLocaleString('fr-FR', { maximumFractionDigits: 1 }) + ' pts / 1000 canes' : 'trop peu de canes pour un ratio'}`;
 const serTxt = v => (Math.round((v || 0) * 100) / 100).toLocaleString('fr-FR', { maximumFractionDigits: 2 });
 function lireBilan(id, cle, j) {
   j = retirerRaz(j, (raz[id] || {})[cle], cle);
@@ -496,14 +500,17 @@ function lireBilan(id, cle, j) {
   const volMl = nDoses ? Object.entries(doses).reduce((a, [u, n]) => a + u / 1000 * n, 0) * tirs / nDoses : 0;
   const serMl = Number((pistolets[id] || {}).seringue_ml) || 3;
   const serU = volMl ? volMl / serMl : (j.ser || 0);
-  return { id, cle, date, bat, tirs, err, canes: tirs - err, datees: j.canes || 0, nd: j.nd || 0, serU, ser: j.ser || 0, t0, t1, heures, doses,
+  const numAccu = v => (typeof v === 'number' && v >= 0 && v <= 100 ? v : null);
+  const accu0 = numAccu(j.accu0), accu1 = numAccu(j.accu1);
+  return { id, cle, date, bat, accu0, accu1, tirs, err, canes: tirs - err, datees: j.canes || 0, nd: j.nd || 0, serU, ser: j.ser || 0, t0, t1, heures, doses,
     pauses, pmin, np: j.np || 0, pausesConnues: j.np !== undefined, travailH: Math.max(0, (t1 - t0) / 3600000 - pmin / 60) };
 }
 // Plusieurs bilans réunis (un jour pour un bâtiment ou un pistolet)
 function reunir(liste) {
-  const r = { serU: 0, tirs: 0, err: 0, canes: 0, datees: 0, nd: 0, ser: 0, t0: 0, t1: 0, heures: new Array(24).fill(0), doses: {}, pauses: [], pmin: 0, np: 0,
+  const r = { accuN: 0, accuPts: 0, accuTirs: 0, accu0: null, accu1: null, serU: 0, tirs: 0, err: 0, canes: 0, datees: 0, nd: 0, ser: 0, t0: 0, t1: 0, heures: new Array(24).fill(0), doses: {}, pauses: [], pmin: 0, np: 0,
     pausesConnues: liste.length > 0, travailH: 0, ids: [], bats: [], n: liste.length };
   liste.forEach(b => {
+    if (b.accu0 !== null && b.accu1 !== null) { r.accuN++; r.accuPts += b.accu0 - b.accu1; r.accuTirs += b.tirs; r.accu0 = b.accu0; r.accu1 = b.accu1; }
     r.tirs += b.tirs; r.err += b.err; r.canes += b.canes; r.datees += b.datees; r.nd += b.nd; r.ser += b.ser; r.serU += b.serU; r.pmin += b.pmin; r.np += b.np; r.travailH += b.travailH;
     if (b.t0 && (!r.t0 || b.t0 < r.t0)) r.t0 = b.t0;
     if (b.t1 > r.t1) r.t1 = b.t1;
@@ -828,6 +835,7 @@ function rendreJour() {
     ['Temps de travail', vt(j.n ? dureeTxt(j.travailH) : '—'), 'pauses retirées'],
     ['Cadence', j.cadence ? n0(j.cadence) : '—', 'canes par heure de travail'],
     ['Seringues', serTxt(j.serU), `${n0(j.ser)} retour${j.ser > 1 ? 's' : ''} plein`],
+    ['Accu consommé', vt(accuJourTxt(j)), accuJourSous(j)],
     ['Doses utilisées', vt(esc(dosesTxt(j.dosesL))), ''],
     [contexte.type === 'bat' ? 'Pistolets' : 'Bâtiments', vt(esc(j.n ? quiTxt(j) : '—')), '']
   ]);
@@ -875,8 +883,8 @@ function rendreHistorique() {
   $('hTable').innerHTML = lignes.length ? lignes.map(k => { const d = map[k]; return `<tr data-k="${k}">
       <td>${jourCourt(k)}</td><td><b>${n0(d.canes)}</b>${d.nd ? ` <span class="mut">(${n0(d.nd)} s. h.)</span>` : ''}</td>
       <td>${d.t0 ? heureDe(d.t0) : '—'}</td><td>${d.t1 ? heureDe(d.t1) : '—'}</td><td>${pausesTxt(d)}</td><td>${dureeTxt(d.travailH)}</td>
-      <td>${d.cadence ? n0(d.cadence) + '/h' : '—'}</td><td>${serTxt(d.serU)}</td><td class="g">${esc(quiTxt(d))}</td><td class="g">${esc(dosesTxt(d.dosesL))}</td></tr>`; }).join('')
-    : `<tr><td colspan="10" class="vide">Pas encore de bilan ici.</td></tr>`;
+      <td>${d.cadence ? n0(d.cadence) + '/h' : '—'}</td><td>${serTxt(d.serU)}</td><td title="${esc(accuJourSous(d))}">${d.accuN === 1 ? d.accu0 + '→' + d.accu1 : d.accuN ? d.accuPts + ' pts' : '—'}</td><td class="g">${esc(quiTxt(d))}</td><td class="g">${esc(dosesTxt(d.dosesL))}</td></tr>`; }).join('')
+    : `<tr><td colspan="11" class="vide">Pas encore de bilan ici.</td></tr>`;
 }
 $('hTable').addEventListener('click', e => {
   const tr = e.target.closest('tr[data-k]');
@@ -898,7 +906,8 @@ $('bExcel').onclick = () => {
     'Nb pauses': d.pausesConnues ? d.np : '', 'Pauses (min)': d.pausesConnues ? d.pmin : '',
     'Détail des pauses': d.pauses.map(p => `${heureDe(p.deb)}-${heureDe(p.deb + p.min * 60000)}`).join(' ; '),
     'Travail (h)': Math.round(d.travailH * 100) / 100, 'Cadence (canes/h)': d.cadence ? Math.round(d.cadence) : '',
-    'Seringues': Math.round(d.serU * 100) / 100, 'Retours plein': d.ser, 'Doses (ml × canes)': dosesTxt(d.dosesL),
+    'Seringues': Math.round(d.serU * 100) / 100, 'Retours plein': d.ser, 'Accu début (%)': d.accuN === 1 ? d.accu0 : '', 'Accu fin (%)': d.accuN === 1 ? d.accu1 : '', 'Accu consommé (points)': d.accuN ? d.accuPts : '',
+    'Points pour 1000 canes': d.accuN && d.accuTirs >= 100 ? Math.round(d.accuPts * 10000 / d.accuTirs) / 10 : '', 'Doses (ml × canes)': dosesTxt(d.dosesL),
     ...Object.fromEntries(heuresUtiles.map(h => [`${deux(h)} h`, d.heures[h] || '']))
   }; });
   const ws = XLSX.utils.json_to_sheet(lignes, { cellDates: true, dateNF: 'dd/mm/yyyy' });
