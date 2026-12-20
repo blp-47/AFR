@@ -601,7 +601,7 @@ function drawEau(){
         plugins:{legend:{display:false},tooltip:{backgroundColor:'#1c2029',borderColor:'#39414f',borderWidth:1,titleColor:'#e6e9ef',bodyColor:'#e6e9ef',
           callbacks:{title:it=>{const i=it[0].dataIndex;return labels[i]+' – '+(labels[i+1]||'23:00');},label:it=>' '+it.raw+' L'}}},
         scales:{x:{ticks:{...tick,maxTicksLimit:9},grid:{display:false}},
-                y:{beginAtZero:true,ticks:tick,grid:{color:'rgba(57,65,79,.25)'},title:{display:true,text:'L / 30 min',color:'#38bdf8',font:{family:'Barlow',size:11}}}}}});
+                y:{min:0,max:130,ticks:{...tick,stepSize:10},grid:{color:'rgba(57,65,79,.25)'},title:{display:true,text:'L / 30 min',color:'#38bdf8',font:{family:'Barlow',size:11}}}}}});
   }
   // repères journaliers
   const total=conso(j0,j0+86400e3,p);
