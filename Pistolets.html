@@ -454,6 +454,9 @@ function retirerRaz(j, z, cle) {
     const toutes = String(j.pauses || '').split(';').filter(Boolean);
     const gardees = toutes.filter(x => { const d = minuit + Number(x.split(':')[0]) * 60000; return d >= (z.t || 0) && (!z.fin || d < z.fin * 1000); });
     r.pauses = gardees.join(';');
+    // pause commencée avant la remise à zéro (essais) et finie après : la séance commence à la fin de cette pause
+    toutes.forEach(x => { const [d, m] = x.split(':').map(Number), fin = (minuit + (d + m) * 60000) / 1000;
+      if (r.t0 && minuit + d * 60000 < (z.t || 0) && fin * 1000 > (z.t || 0) && fin > r.t0 && fin <= (r.t1 || 0)) r.t0 = fin; });
     if (toutes.length === j.np) { r.np = gardees.length; r.pmin = gardees.reduce((a, x) => a + (Number(x.split(':')[1]) || 0), 0); }
     else { r.np = Math.max(0, (j.np || 0) - (z.np || 0)); r.pmin = Math.max(0, (j.pmin || 0) - (z.pmin || 0)); }
   }
@@ -875,10 +878,12 @@ function rendreHistorique() {
     ['Pauses', vt(actifs.length ? minTxt(pmin) : '—'), actifs.length ? `≈ ${minTxt(Math.round(pmin / actifs.length))} par jour` : ''],
     ['Seringues', serTxt(ser), 'utilisées (volume injecté)']
   ]);
+  // erreurs du jour retirées des barres (d'abord des canes à heure connue) : la barre = canes réellement inséminées
+  const errH = d => Math.min(d.err, d.datees), errSH = d => Math.min(d.nd, d.err - errH(d));
   graphe('gJours', liste.map(d => jourCourt(d.k)), [
-    { label: 'Canes (heure connue)', data: liste.map(d => d.datees), backgroundColor: '#24508f', borderRadius: 4, maxBarThickness: 26, stack: 'c' },
-    { label: 'Sans heure', data: liste.map(d => d.nd), backgroundColor: '#9db4d8', borderRadius: 4, maxBarThickness: 26, stack: 'c' }
-  ], liste.some(d => d.nd));
+    { label: 'Canes (heure connue)', data: liste.map(d => d.datees - errH(d)), backgroundColor: '#24508f', borderRadius: 4, maxBarThickness: 26, stack: 'c' },
+    { label: 'Sans heure', data: liste.map(d => d.nd - errSH(d)), backgroundColor: '#9db4d8', borderRadius: 4, maxBarThickness: 26, stack: 'c' }
+  ], liste.some(d => d.nd - errSH(d)));
   const lignes = Object.keys(map).sort().reverse();
   $('hTable').innerHTML = lignes.length ? lignes.map(k => { const d = map[k]; return `<tr data-k="${k}">
       <td>${jourCourt(k)}</td><td><b>${n0(d.canes)}</b>${d.nd ? ` <span class="mut">(${n0(d.nd)} s. h.)</span>` : ''}</td>
