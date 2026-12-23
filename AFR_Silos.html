@@ -432,26 +432,25 @@ const SILOS = [
   //   dVide passé de 500 à 495 cm (15/09/2026) -> au-delà de 495 cm, 0 t affiché.
   { id:'VS-D',  nom:'VS-D',  site:'AFR 47 · Varès', couleur:'#22c55e', type:'aliment',
     geo:{ ...GEO_STD, densite:DENSITE.aliment, dVide:495 } },
-  // ST1-G : silo 10 T à cône DÉPORTÉ, couvercle (donc capteur) PAS au-dessus de la
+  // ST1-G : silo 8 T (confirmé le 23/12/2026, avant : 10 T) à cône DÉPORTÉ, couvercle (donc capteur) PAS au-dessus de la
   //   descente du cône. Boîtier posé le 25/09/2026. Silo réellement vide depuis le 26/09
   //   au matin : le capteur plafonne alors à 449-456 cm (il voit la paroi du cône, pas
   //   la sortie). Quand il touche ce fond, il reste AU MOINS 0,7 t invisible.
   //   Modèle « fond aveugle » (voir calcSilo) : au-delà de dFond -> « ≤ 0,7 t, fond non
-  //   visible » (jamais « vide ») ; au-dessus, virole Ø2,10 comptée depuis dFond + 0,7 t.
-  //   dTop 0,45 m choisi pour que le silo plein fasse 10 t à 0,68 t/m³.
+  //   visible » (jamais « vide ») ; au-dessus, virole comptée depuis dFond + 0,7 t.
+  //   Hauteurs inchangées (mesurées) ; rayon ÉQUIVALENT 0,930 m choisi pour que le silo
+  //   plein fasse 8 t à 0,68 t/m³.
   //   >>> Recaler la densité à la prochaine livraison (page Réglages).
   { id:'ST1-G', nom:'ST1-G', site:'AFR 33 · ST',    couleur:'#14b8a6', type:'aliment', aModifier:true,
-    geo:{ rayon:1.05, hCone:0, hCyl:3.95, dTop:0.45, densite:DENSITE.aliment, dFond:440, tFond:0.7 } },
+    geo:{ rayon:0.930, hCone:0, hCyl:3.95, dTop:0.45, densite:DENSITE.aliment, dFond:440, tFond:0.7 } },
   // ST1-D : silo MÉTAL ondulé galvanisé (celui du milieu sur la photo), « 12 T »,
   //   couvercle au centre du toit -> capteur dans l'axe, cône axial.
-  //   Hypothèse : EQUIPEL SILO20 (Ø2,10, 20 m³) = GEO_STD. Les « 12 T » constructeur
-  //   sont comptés à 0,60 t/m³ (même convention que la facture EQUIPEL du SG1-D :
-  //   26 m³ ≈ 15,6 T) ; à 0,68 le silo plein fait 13,6 t.
-  //   Distance silo vide théorique = 5,181 + 1,819 + 0,30 = 730 cm.
+  //   12 T plein confirmé le 23/12/2026 : 12 t / 0,68 = 17,65 m³, Ø2,10 supposé.
+  //   Distance silo vide théorique = 4,490 + 1,819 + 0,30 = 661 cm.
   //   >>> Plaque / hauteur à confirmer. Silo vide : « Calculer dTop (silo vide) ».
   //       Livraison : « Recaler la densité ».
   { id:'ST1-D', nom:'ST1-D', site:'AFR 33 · ST',    couleur:'#14b8a6', type:'aliment', aModifier:true,
-    geo:{ ...GEO_STD, densite:DENSITE.aliment } },
+    geo:{ ...geoSilo(2.10, 17.65), densite:DENSITE.aliment } },
   // NT1-G, NT1-D : vérifié sur site le 28/10/2026 -> Rousseau GT 8 T (GEO_GT8), pas des 15 T.
   // NT2-G, NT2-D : mêmes silos que SG3-G / SG3-D -> Rousseau GT 8 T (GEO_GT8).
   { id:'NT1-G', nom:'NT1-G', site:'AFR 33 · NT',    couleur:'#3b82f6', type:'aliment', aModifier:true,
