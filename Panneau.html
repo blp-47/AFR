@@ -1,0 +1,468 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Panneau AFR</title>
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Panneau AFR">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="theme-color" content="#1a3a6b">
+<meta name="robots" content="noindex">
+<link rel="apple-touch-icon" href="icone-afr.png">
+<link rel="icon" href="icone-afr.png">
+<style>
+:root{
+  --marine:#1a3a6b; --fond:#dfe6f0; --carte:#fff; --texte:#16263f; --doux:#52627a; --trait:rgba(22,38,63,.12);
+  --vert:#15803d; --vertF:#d3f8df; --orange:#a34a08; --orangeF:#ffedc2; --rouge:#b91c1c; --rougeF:#fee0e0; --grisF:#eef2f7;
+  --u:clamp(13px,min(1.5vw,2.1vh),30px);
+}
+body.nuit{
+  --marine:#0b1626; --fond:#04070c; --carte:#0e1826; --texte:#b4c1d2; --doux:#8290a5; --trait:rgba(180,193,210,.14);
+  --vert:#4ade80; --vertF:#0f3020; --orange:#fbbf24; --orangeF:#33260a; --rouge:#f87171; --rougeF:#3a1616; --grisF:#142033;
+}
+/* Une couleur par encadré : --c = bandeau, --t = fond teinté */
+#c-controles{--c:linear-gradient(100deg,#4338ca,#6d28d9);--l:#6d28d9;--t:#f1efff}
+#c-resultats{--c:linear-gradient(100deg,#0f766e,#0b6b83);--l:#0f766e;--t:#e6f7f5}
+#c-notes{--c:linear-gradient(100deg,#b45309,#c2410c);--l:#c2410c;--t:#fff6e0}
+#c-planning{--c:linear-gradient(100deg,#be185d,#9d174d);--l:#be185d;--t:#fdeef5}
+.nuit #c-controles{--c:#2c2566;--t:#110f24}.nuit #c-resultats{--c:#0c4742;--t:#081a1b}
+.nuit #c-notes{--c:#66320a;--t:#1c1309}.nuit #c-planning{--c:#631036;--t:#1d0a13}
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+[hidden]{display:none!important}
+html,body{height:100%}
+body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;background:var(--fond);color:var(--texte);font-size:var(--u);line-height:1.3}
+button,input,textarea{font:inherit;color:inherit}
+
+/* ───────── PANNEAU ───────── */
+#panneau{height:100vh;height:100dvh;display:flex;flex-direction:column;overflow:hidden;
+  padding-bottom:env(safe-area-inset-bottom)}
+.tete{background:linear-gradient(100deg,var(--marine),#24549a);color:#fff;display:flex;align-items:center;gap:1.2em;
+  padding:calc(.55em + env(safe-area-inset-top)) calc(1em + env(safe-area-inset-right)) .55em calc(1em + env(safe-area-inset-left))}
+#heure{font-size:2.5em;font-weight:700;line-height:1;font-variant-numeric:tabular-nums}
+#jour{font-size:1.15em;font-weight:600}
+#jour::first-letter{text-transform:uppercase}
+#etat{font-size:.78em;opacity:.85}
+.astr{margin-left:auto;display:flex;gap:.6em}
+.astr div{background:rgba(255,255,255,.13);border-radius:.6em;padding:.3em .8em;text-align:center}
+.astr small{display:block;font-size:.7em;opacity:.85}
+.astr b{font-size:1.05em}
+#btnReg{background:none;border:0;color:#fff;font-size:1.5em;min-width:44px;min-height:44px;cursor:pointer}
+.grille{flex:1;min-height:0;display:flex;gap:.7em;padding:.7em calc(.7em + env(safe-area-inset-right)) .7em calc(.7em + env(safe-area-inset-left))}
+.col{display:flex;flex-direction:column;gap:.7em;min-width:0}
+.col.g{flex:1.35}.col.g.soir{flex:1.75}.col.g:not(.soir) #c-resultats td{padding:.48em .3em}.soir #c-resultats td{padding:.09em .3em}.bat td+td{padding-left:.35em}.soir #c-resultats .corps{padding:.35em .8em}.soir .sem{margin-top:.3em}.soir .sem>div{padding:.2em .65em}.col.d{flex:1}
+.carte{background:var(--t);border-radius:1.1em;box-shadow:0 .15em .7em rgba(22,38,63,.16);display:flex;flex-direction:column;min-height:0;flex:1 1 0;overflow:hidden}
+.carte>h2{font-size:1.05em;padding:.5em .9em;display:flex;align-items:baseline;gap:.5em;background:var(--c);color:#fff}
+.carte>h2 span{margin-left:auto;font-size:.78em;font-weight:600}
+.corps{flex:1;min-height:0;overflow:auto;padding:.6em .8em;-webkit-overflow-scrolling:touch}
+.vide{color:var(--doux);padding:.4em 0}
+@keyframes arrive{0%,100%{box-shadow:0 0 0 0 transparent}50%{box-shadow:0 0 0 .4em var(--l)}}
+.carte.neuf{animation:arrive 1.6s ease-in-out 8}
+@media (prefers-reduced-motion:reduce){.carte.neuf{animation:none;outline:3px solid var(--l)}}
+
+#c-controles{flex:0 1 auto}
+.bats{display:grid;gap:.5em;margin-bottom:.5em}.bats:last-child{margin:0}
+.b4{grid-template-columns:repeat(4,minmax(0,1fr))}.b3{grid-template-columns:repeat(3,minmax(0,1fr))}
+.bat{border-radius:.75em;padding:.45em .6em;background:var(--carte);border-top:.28em solid var(--vert);font-size:.9em}
+.bat.pb{border-color:var(--orange)}.bat.att{border-color:transparent;opacity:.65}
+.bat>b{font-size:1.15em;color:var(--vert)}.bat.pb>b{color:var(--orange)}.bat.att>b{color:var(--doux)}
+.bat small{color:var(--doux);font-size:.8em}
+.bat table{margin-top:.2em;font-size:.95em}
+.bat td{padding:.1em 0;border:0;text-align:right;white-space:nowrap}
+.bat td:first-child{color:var(--doux);font-weight:600;font-size:.88em}
+.bat tr.tot td{border-top:1px solid var(--trait)}
+.eau{color:#0369a1}.alim{color:#92500a}.nuit .eau{color:#7cc7f5}.nuit .alim{color:#e3b565}
+.neg{background:var(--orangeF);color:var(--orange);border-radius:.45em;padding:.2em .45em;margin-top:.3em;font-size:.9em;font-weight:600;overflow-wrap:anywhere}
+.com{background:var(--grisF);border-radius:.45em;padding:.2em .45em;margin-top:.3em;font-size:.85em;overflow-wrap:anywhere}
+
+table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
+th{font-size:.74em;font-weight:600;color:var(--doux);text-align:center;padding:.15em .3em}
+td{text-align:center;padding:.2em .3em;border-top:1px solid var(--trait);font-weight:600}
+td i{display:inline-block;font-style:normal;min-width:4.3em;border-radius:1em;padding:.1em .5em;white-space:nowrap}
+i.v{background:var(--vertF)}i.o{background:var(--orangeF)}i.r{background:var(--rougeF)}
+th:first-child,td:first-child{text-align:left}
+td small{font-weight:500;color:var(--doux);font-size:.72em}
+.v{color:var(--vert)}.o{color:var(--orange)}.r{color:var(--rouge)}
+.sem{display:flex;gap:.5em;margin-top:.6em}
+.sem>div{flex:1;background:var(--carte);border-radius:.6em;padding:.4em .65em;font-size:.9em}
+.sem b{font-size:1.2em}
+
+.note{display:flex;align-items:flex-start;gap:.5em;width:100%;text-align:left;background:var(--carte);border:0;border-radius:.6em;margin-bottom:.4em;padding:.45em .65em;min-height:44px;cursor:pointer}
+.note i{flex:none;width:1.15em;height:1.15em;border:2px solid var(--doux);border-radius:.3em;margin-top:.08em;font-style:normal;font-size:.95em;line-height:1;text-align:center}
+.note.imp{font-weight:700;color:var(--rouge)}.note.imp i{border-color:var(--rouge)}
+.note.fait{opacity:.5;text-decoration:line-through}
+.note span{overflow-wrap:anywhere;white-space:pre-wrap}
+.rdv{align-items:baseline}.rdv i{align-self:flex-start}
+.rdv time{flex:none;width:7.6em;color:var(--doux);font-weight:600;font-size:.92em}
+.rdv.auj time{color:#be185d}.nuit .rdv.auj time{color:#f28db8}
+.rdv.ret time{color:var(--rouge)}
+.plus{margin:-.35em 0;background:rgba(255,255,255,.2);border:0;border-radius:.5em;color:#fff;font-size:1.05em;font-weight:700;min-width:44px;min-height:40px;align-self:center;cursor:pointer}
+#sig{background:var(--rougeF);color:var(--rouge);padding:.45em 1em;font-weight:600;font-size:.92em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+
+@media (max-width:760px),(orientation:portrait) and (max-width:1100px){
+  #panneau{height:auto;min-height:100dvh;overflow:visible}
+  .grille{flex-direction:column}.carte{flex:none}
+  .corps{overflow:visible}
+}
+@media (max-width:760px){.b4,.b3{grid-template-columns:repeat(2,minmax(0,1fr))}td i{min-width:0;padding:.1em .35em}}
+@media (max-width:760px){
+  body{font-size:16px}
+  .tete{flex-wrap:wrap;gap:.5em .9em}#heure{font-size:1.9em}#btnReg{margin-left:auto;order:2}
+  .astr{order:3;margin:0;width:100%}.astr div{flex:1}
+}
+
+.nuit .tete{background:var(--marine)}
+
+/* ───────── RÉGLAGES ───────── */
+#reglages{min-height:100vh;background:var(--fond);font-size:16px;padding-bottom:calc(30px + env(safe-area-inset-bottom))}
+#reglages form{scroll-margin-top:80px}
+#reglages header{background:var(--marine);color:#fff;padding:calc(12px + env(safe-area-inset-top)) 16px 12px;display:flex;align-items:center;gap:12px;position:sticky;top:0;z-index:2}
+#reglages header b{font-size:18px}
+#reglages header button{margin-left:auto;background:#fff;color:#1a3a6b;border:0;border-radius:9px;padding:0 14px;min-height:44px;font-weight:700;cursor:pointer}
+.bloc{max-width:640px;margin:14px auto 0;background:var(--carte);border:1px solid var(--trait);border-radius:12px;padding:14px 16px}
+.bloc h3{font-size:17px;margin-bottom:10px}
+.bloc input[type=text],.bloc input[type=date],.bloc input[type=time],.bloc textarea{width:100%;background:var(--fond);border:1px solid #b9c6d6;border-radius:9px;padding:10px 12px;font-size:16px;min-height:46px}
+.bloc textarea{min-height:76px;resize:vertical}
+.rang{display:flex;gap:10px;margin-top:10px;align-items:center}
+.rang>*{flex:1;min-width:0}
+.coche{display:flex;align-items:center;gap:10px;min-height:44px;cursor:pointer}
+.coche input{width:22px;height:22px;flex:none;accent-color:#1a3a6b}
+.prim{background:#1a3a6b;color:#fff;border:0;border-radius:9px;min-height:46px;padding:0 18px;font-weight:700;cursor:pointer}
+.item{display:flex;gap:10px;align-items:center;border-top:1px solid var(--trait);padding:8px 0}
+.item span{flex:1;min-width:0;overflow-wrap:anywhere;white-space:pre-wrap}
+.item .fait{text-decoration:line-through;opacity:.55}
+.item button{flex:none;min-width:44px;min-height:44px;border:0;border-radius:9px;background:var(--rougeF);cursor:pointer}
+.aide{font-size:14px;color:var(--doux);margin-top:8px}
+#msg{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:#16263f;color:#fff;border-radius:10px;padding:11px 18px;font-size:16px;z-index:9;max-width:90vw}
+#msg.err{background:#b91c1c}
+:focus-visible{outline:3px solid #3b82f6;outline-offset:2px}
+</style>
+</head>
+<body>
+
+<div id="panneau">
+  <div class="tete">
+    <div id="heure">--:--</div>
+    <div><div id="jour"></div><div id="etat" role="status">Connexion…</div></div>
+    <div class="astr" id="astreinte"></div>
+    <button id="btnReg" aria-label="Réglages du panneau">⚙️</button>
+  </div>
+  <div class="grille">
+    <div class="col g">
+      <section class="carte" id="c-controles" hidden><h2>🌙 Contrôle du soir <span id="ctrlQuand"></span></h2><div class="corps" id="controles"></div></section>
+      <section class="carte" id="c-resultats"><h2>📊 Résultats des fermes</h2><div class="corps" id="resultats"></div></section>
+    </div>
+    <div class="col d">
+      <section class="carte" id="c-notes"><h2>📝 Pense-bête <span id="nbNotes"></span><button class="plus" data-vers="noteTxt" aria-label="Ajouter une note">＋</button></h2><div class="corps" id="notes"></div></section>
+      <section class="carte" id="c-planning"><h2>📅 Planning <span id="nbRdv"></span><button class="plus" data-vers="rdvTxt" aria-label="Ajouter une tâche au planning">＋</button></h2><div class="corps" id="planning"></div></section>
+    </div>
+  </div>
+  <div id="sig" hidden></div>
+</div>
+
+<div id="reglages" hidden>
+  <header><b>Réglages du panneau</b><button id="btnVoir">Voir le panneau</button></header>
+  <form class="bloc" id="fNote">
+    <h3>📝 Ajouter au pense-bête</h3>
+    <textarea id="noteTxt" maxlength="300" aria-label="Texte du pense-bête" placeholder="Ex. : commander les gants"></textarea>
+    <div class="rang"><label class="coche"><input type="checkbox" id="noteImp"> Important</label><button class="prim">Ajouter</button></div>
+    <div id="lstNotes" style="margin-top:10px"></div>
+  </form>
+  <form class="bloc" id="fRdv">
+    <h3>📅 Ajouter au planning</h3>
+    <input type="text" id="rdvTxt" maxlength="150" aria-label="Tâche" placeholder="Ex. : appeler le couvoir">
+    <div class="rang"><input type="date" id="rdvDate" aria-label="Date"><input type="time" id="rdvHeure" aria-label="Heure, facultative"></div>
+    <div class="rang"><button class="prim">Ajouter</button></div>
+    <div id="lstRdv" style="margin-top:10px"></div>
+  </form>
+  <div class="bloc">
+    <h3>🧩 Blocs affichés</h3>
+    <div id="lstBlocs"></div>
+    <p class="aide">Les changements apparaissent aussitôt sur tous les écrans qui affichent le panneau.</p>
+  </div>
+</div>
+<div id="msg" role="status" hidden></div>
+
+<script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-database-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore-compat.js"></script>
+<script>
+'use strict';
+const FIREBASE_CONFIG = {
+  apiKey:"AIzaSyCSw10bFLStcem4A_CO4IXmKeQbLH9NXsM", authDomain:"afr-nt2.firebaseapp.com",
+  databaseURL:"https://afr-nt2-default-rtdb.europe-west1.firebasedatabase.app", projectId:"afr-nt2",
+  storageBucket:"afr-nt2.firebasestorage.app", messagingSenderId:"169851474976",
+  appId:"1:169851474976:web:be14c24366b0af024f9845"
+};
+const RACINE = 'panneau_afr';               // seul chemin où cette page écrit
+const NUIT = [22, 6];                       // affichage sombre de 22 h à 6 h
+
+// ── Outils ───────────────────────────────────────────────
+const $ = id => document.getElementById(id);
+const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const cle = d => `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+const decale = n => { const d = new Date(); d.setHours(12,0,0,0); d.setDate(d.getDate()+n); return d; };
+const jourMois = k => { const p = k.split('-'); return `${p[2]}/${p[1]}`; };
+const num = v => { if (v === null || v === undefined || v === '') return null;
+  const n = typeof v === 'number' ? v : parseFloat(String(v).replace(/\s/g,'').replace(',','.')); return Number.isFinite(n) ? n : null; };
+const fr = (n, d=1) => new Intl.NumberFormat('fr-FR', {maximumFractionDigits:d}).format(n);
+let tMsg; function message(t, err){ const m=$('msg'); m.textContent=t; m.className=err?'err':''; m.hidden=false; clearTimeout(tMsg); tMsg=setTimeout(()=>m.hidden=true, err?6000:2200); }
+
+let db=null, fs=null;
+try { firebase.initializeApp(FIREBASE_CONFIG); db=firebase.database(); fs=firebase.firestore(); }
+catch(e){ console.error(e); $('etat').textContent='⚠ Base de données injoignable'; }
+
+// Abonnement temps réel avec erreur visible dans le bloc concerné
+function ecoute(ref, zone, cb){
+  const ok = s => { try { cb(s.val()); } catch(e){ console.error(zone, e); } };
+  ref.on('value', ok, e => { console.error(zone, e); if (zone && $(zone)) $(zone).innerHTML='<div class="vide">⚠ Lecture refusée par la base</div>'; });
+  return () => ref.off('value', ok);
+}
+
+// ── Contrôle du soir (Firestore) ─────────────────────────
+const GROUPES = [ {col:'controles_afr33', bats:['NT1','NT2','NV1','NV2']}, {col:'controles', bats:['SG1','SG2','SG3']} ];
+const controles = {};                       // {date:{bat:données}}
+const erreursCtrl = new Set();
+let faitsConnus = null;
+
+// Même calcul que les applis de contrôle : relevé du soir − relevé de 11 h (aliment : 1 unité = 10 kg)
+function releve11h(nom, bat, genre){
+  const m = ((((suivi || {})[cle(decale(0))] || {})[bat]) || {})[genre === 'eau' ? 'eau11h' : 'aliment11h'] || {};
+  const parc = (nom.match(/P\s*(\d\d)/i) || [])[1] || {SG1:'40',SG2:'50'}[bat], rang = (nom.match(/A\s*-\s*F|G\s*-\s*L/i) || [''])[0].replace(/\s/g,'').toUpperCase();
+  const type = /nid/i.test(nom) ? 'Nid' : 'Sol';
+  const cles = genre === 'eau'
+    ? (rang ? [`Compteur d'eau ${rang}`, `Compteur d’eau ${rang}`, `Compteur eau ${rang}`] : parc ? [`Compteur eau ${type} P${parc}`] : [`Compteur eau ${type}`])
+    : parc ? [`Compteur aliment P${parc}`] : ['Compteur aliment'];
+  for (const c of cles) { const n = num(m[c]); if (n !== null) return n; }
+  return null;
+}
+function lireControle(d, bat){
+  const modele = Array.isArray(d.controles) ? d.controles : Object.values(d.controles || {});
+  const pbs = [], conso = {};               // conso[parc] = {eau, alim}
+  Object.entries(d.formData || {}).forEach(([i, f]) => {
+    if (!f) return;
+    const nom = String((modele[i] && modele[i].name) || 'Point à voir');
+    const eau = /compteur/i.test(nom) && /eau/i.test(nom), alim = /compteur\s+aliment/i.test(nom);
+    if (eau || alim) {
+      let v = eau ? num(f.consoEau1118 ?? f.consoEau11h) : num(f.consoAlimentKg);
+      if (v === null) { const soir = num(f.value), base = releve11h(nom, bat, eau ? 'eau' : 'alim'); if (soir !== null && base !== null) v = (soir - base) * (eau ? 1 : 10); }
+      if (v !== null || String(f.value ?? '').trim()) {   // relevé saisi mais non calculable : signalé, jamais ignoré
+        const m = nom.match(/P\s*(\d\d)/i), g = nom.match(/A\s*-\s*F|G\s*-\s*L/i);
+        const parc = g ? g[0].replace(/\s/g,'').toUpperCase() : m ? 'P'+m[1] : ({SG1:'P40',SG2:'P50'}[bat] || (eau ? (/nid/i.test(nom) ? 'Nid' : 'Sol') : ''));
+        const c = conso[parc] = conso[parc] || {eau:null, alim:null}, k = eau ? 'eau' : 'alim';
+        c[k] = v === null || v < 0 || Number.isNaN(c[k]) ? NaN : (c[k] || 0) + v;   // NaN = relevé manquant ou incohérent
+      }
+    }
+    if (f.status && f.status !== 'ok')
+      pbs.push(nom + (String(f.value ?? '').trim() ? ` : ${f.value}` : '') + (String(f.note ?? '').trim() ? ` (${f.note})` : ''));
+  });
+  let com = String(d.commentaire || '').trim();
+  if (/^(ras|r\.a\.s\.?|rien [àa] signaler|ok|-)\.?$/i.test(com)) com = '';
+  return { heure:d.heure || '', op:d.op || '', pbs, com, conso };
+}
+const somme = (l, k) => { const v = l.map(c => c[k]).filter(x => x !== null); return v.length ? v.reduce((a,b) => a+b, 0) : null; };
+function tableConso(conso){
+  const l = Object.values(conso); if (!l.length) return '<small>Consommations non calculables (relevé manquant)</small>';
+  const cel = (v, u, c) => `<td class="${Number.isNaN(v) ? 'o' : c}">${v === null ? '' : Number.isNaN(v) ? 'vérifier' : fr(v,0)+' '+u}</td>`;
+  const parcs = Object.keys(conso).filter(Boolean).sort((a,b) => a.localeCompare(b));
+  const lig = (t, e, a, tot) => `<tr class="${tot?'tot':''}"><td>${t}</td>${cel(e,'L','eau')}${cel(a,'kg','alim')}</tr>`;
+  return '<table>' + parcs.map(p => lig(p, conso[p].eau, conso[p].alim)).join('') + lig('Total', somme(l,'eau'), somme(l,'alim'), parcs.length > 0) + '</table>';
+}
+function afficheControles(){
+  const auj = cle(decale(0)), jour = controles[auj] || {};
+  $('ctrlQuand').textContent = '💧 eau et 🌾 aliment depuis 11 h';
+  $('controles').innerHTML = GROUPES.map((g, n) => `<div class="bats b${n ? 3 : 4}">` + g.bats.map(b => {
+    if (erreursCtrl.has(g.col)) return `<div class="bat att"><b>${b}</b><br><small>⚠ lecture impossible</small></div>`;
+    if (!jour[b]) return `<div class="bat att"><b>${b}</b><br><small>Pas encore fait</small></div>`;
+    const c = lireControle(jour[b], b);
+    return `<div class="bat ${c.pbs.length?'pb':''}"><b>${c.pbs.length?'⚠':'✔'} ${b}</b> <small>${esc([c.heure,c.op].filter(Boolean).join(' · '))}</small>`
+      + tableConso(c.conso) + c.pbs.map(p => `<div class="neg">${esc(p)}</div>`).join('') + (c.com ? `<div class="com">💬 ${esc(c.com)}</div>` : '') + '</div>';
+  }).join('') + '</div>').join('');
+  appliqueBlocs();
+  // Signaler l'arrivée d'un nouveau contrôle
+  const faits = new Set(Object.keys(jour).map(b => auj+b));
+  if (faitsConnus && [...faits].some(f => !faitsConnus.has(f))) {
+    const c = $('c-controles'); c.classList.remove('neuf'); void c.offsetWidth; c.classList.add('neuf');
+  }
+  faitsConnus = faits;
+}
+let stopCtrl = [];
+function abonneControles(){
+  stopCtrl.forEach(f => f()); stopCtrl = []; faitsConnus = null;
+  Object.keys(controles).forEach(k => delete controles[k]);
+  const recus = new Set();
+  const date = cle(decale(0));
+    GROUPES.forEach(g => stopCtrl.push(fs.collection(g.col).doc(date).onSnapshot(s => {
+      const data = s.exists ? s.data() : {};
+      controles[date] = controles[date] || {};
+      g.bats.forEach(b => { if (data[b]) controles[date][b] = data[b]; else delete controles[date][b]; });
+      erreursCtrl.delete(g.col);
+      const premier = !recus.has(date+g.col); recus.add(date+g.col);
+      if (premier) faitsConnus = null;      // premier chargement : pas d'animation
+      afficheControles();
+    }, e => { console.error(g.col, e); erreursCtrl.add(g.col); afficheControles(); })));
+}
+
+// ── Résultats des fermes ─────────────────────────────────
+const FEMELLES = ['NT1','NV1','NV2','SG1','SG2'];
+let suivi = undefined, semence = {};
+const coul = (n, bon, moyen, haut) => n === null ? '' : haut ? (n > bon ? 'v' : n >= moyen ? 'o' : 'r') : (n < bon ? 'v' : n <= moyen ? 'o' : 'r');
+function afficheResultats(){
+  if (suivi === undefined) { $('resultats').innerHTML = '<div class="vide">Chargement…</div>'; return; }
+  const dates = Object.keys(suivi || {}).filter(k => /^\d{4}-\d\d-\d\d$/.test(k)).sort().reverse(), auj = cle(decale(0));
+  const pct = (v, c) => { const n = num(v); return `<td>${n === null ? '–' : `<i class="${c(n)}">${fr(n)} %</i>`}</td>`; };
+  let h = '<table><tr><th>Ferme</th><th>Ponte</th><th>Au sol</th><th>Déclassés</th><th>Mortalité</th></tr>';
+  FEMELLES.forEach(f => {
+    const k = dates.find(d => suivi[d] && suivi[d][f] && num(suivi[d][f].ponte) !== null);
+    if (!k) { h += `<tr><td>${f}</td><td colspan="4"><small>Pas de donnée récente</small></td></tr>`; return; }
+    const d = suivi[k][f], m = num(d.mortalite);
+    h += `<tr><td>${f}${k < auj ? ` <small>du ${jourMois(k)}</small>` : ''}</td>`
+      + pct(d.ponte, n => coul(n,85,80,true)) + pct(d.sol, n => coul(n,12,16)) + pct(d.declasse, n => coul(n,3,4))
+      + `<td>${m === null ? '–' : fr(m,0)}</td></tr>`;
+  });
+  h += '</table><div class="sem">';
+  [['nt','Semence NT'],['sg','Semence SG']].forEach(([k,t]) => {
+    const s = semence[k];
+    h += `<div>💧 ${t}${s && s.date < auj ? ` <small>(${jourMois(s.date)})</small>` : ''}<br>` + (s
+      ? `<b class="${s.don >= 70 ? 'v' : s.don >= 40 ? 'o' : 'r'}">${s.don} %</b> de dons${s.tubes !== null ? ` · ${fr(s.tubes)} tubes` : ''}` : '<small>Pas de donnée récente</small>') + '</div>';
+  });
+  $('resultats').innerHTML = h + '</div>';
+}
+// Même règle que le tableau de bord : 1 ou 2 = donné, 3 = non donné ; femelles et cages vides exclues
+const FEM_NT = new Set([1,22,39,56,73]), FEM_SG = new Set([1,20,39,58]);
+function cagesVides(v){
+  if (!v) return new Set();
+  if (Array.isArray(v.list)) v = v.list;
+  if (Array.isArray(v)) return new Set(v.map(Number).filter(n => n > 0));
+  const vals = Object.values(v);
+  if (vals.every(x => [true,false,0,1,'0','1','VIDE','vide'].includes(x))) return new Set(Object.keys(v).filter(k => v[k] && v[k] !== '0').map(Number));
+  return new Set(vals.map(Number).filter(n => n > 0));
+}
+async function litSemence(suf, nb, fem){
+  const get = async p => (await db.ref(p).get()).val();
+  const vides = await get('cagesVides'+suf) || {};
+  for (let j = 0; j > -4; j--) {
+    const date = cle(decale(j)), jour = await get(`semence${suf}/${date}`);
+    if (!jour) continue;
+    let don = 0, non = 0;
+    'ABCDEFGHIJKL'.split('').forEach(a => { const c = jour[a]; if (!c) return; const vd = cagesVides(vides[a]);
+      for (let i = 1; i <= nb; i++) { if (fem.has(i) || vd.has(i)) continue; const v = Number(c[i]); if (v === 1 || v === 2) don++; else if (v === 3) non++; } });
+    if (!(don + non)) continue;
+    const t = Object.values(await get(`tubes${suf}/${date}`) || {}).map(num).filter(n => n !== null);
+    return { date, don: Math.round(don/(don+non)*100), tubes: t.length ? t.reduce((a,b) => a+b, 0) : null };
+  }
+  return null;
+}
+async function majSemence(){
+  const [a,b] = await Promise.allSettled([litSemence('',81,FEM_NT), litSemence('SG',72,FEM_SG)]);
+  if (a.status === 'fulfilled') semence.nt = a.value; else console.error(a.reason);
+  if (b.status === 'fulfilled') semence.sg = b.value; else console.error(b.reason);
+  afficheResultats();
+}
+
+// ── Planning personnel ───────────────────────────────────
+let perso = { notes:{}, rdv:{}, blocs:{} };
+const recent = x => !x.fait || x.fait > Date.now() - 12*3600e3;      // une ligne cochée reste visible 12 h
+const listeRdv = () => Object.entries(perso.rdv || {}).map(([id,r]) => ({id,...r}))
+  .sort((a,b) => (!!a.fait - !!b.fait) || (a.date+(a.heure||'')).localeCompare(b.date+(b.heure||'')));
+function affichePlanning(){
+  const auj = cle(decale(0)), dem = cle(decale(1)), l = listeRdv().filter(recent);
+  const quand = k => k === auj ? "Aujourd'hui" : k === dem ? 'Demain' : new Date(k+'T12:00').toLocaleDateString('fr-FR',{weekday:'short',day:'numeric',month:'short'});
+  $('nbRdv').textContent = l.some(r => r.date === auj && !r.fait) ? `${l.filter(r => r.date === auj && !r.fait).length} aujourd'hui` : '';
+  $('planning').innerHTML = l.length ? l.map(r => `<button class="note rdv ${r.fait?'fait':r.date<auj?'ret':r.date===auj?'auj':''}" data-id="${esc(r.id)}" aria-pressed="${!!r.fait}"><i>${r.fait?'✓':''}</i><time>${!r.fait&&r.date<auj?'En retard, ':''}${quand(r.date)}${r.heure?' '+esc(r.heure):''}</time><span>${esc(r.texte)}</span></button>`).join('')
+    : '<div class="vide">Rien de prévu. Ajoutez une tâche avec ＋.</div>';
+}
+
+// ── Pense-bête ───────────────────────────────────────────
+const listeNotes = () => Object.entries(perso.notes || {}).map(([id,n]) => ({id,...n}))
+  .sort((a,b) => (!!a.fait - !!b.fait) || (!!b.important - !!a.important) || (a.ts||0)-(b.ts||0));
+function afficheNotes(){
+  const l = listeNotes().filter(recent), reste = l.filter(n => !n.fait).length;
+  $('nbNotes').textContent = reste ? `${reste} à faire` : '';
+  $('notes').innerHTML = l.length ? l.map(n => `<button class="note ${n.important?'imp':''} ${n.fait?'fait':''}" data-id="${esc(n.id)}" aria-pressed="${!!n.fait}"><i>${n.fait?'✓':''}</i><span>${esc(n.texte)}</span></button>`).join('')
+    : '<div class="vide">Rien à faire. Ajoutez une note avec ＋.</div>';
+}
+const ecrit = p => p.catch(e => { console.error(e); message('Enregistrement refusé par la base', true); throw e; });
+[['notes','notes'],['planning','rdv']].forEach(([zone,k]) => $(zone).addEventListener('click', e => { const b = e.target.closest('.note'); if (!b) return;
+  const n = perso[k][b.dataset.id]; if (n) ecrit(db.ref(`${RACINE}/${k}/${b.dataset.id}/fait`).set(n.fait ? null : Date.now())).catch(()=>{}); }));
+
+// ── Astreinte et signalements ────────────────────────────
+const astr = { p33:{}, n33:{}, p40:{}, n40:[] };
+const valAstr = v => v && typeof v === 'object' ? (v.personId || v.person || v.id || v.name || v.nom || '') : (v || '');
+function afficheAstreinte(){
+  const k = cle(decale(0)), a = valAstr((astr.p33||{})[k]), b = valAstr((astr.p40||{})[k]);
+  const n33 = a && ((astr.n33||{})[a] || {}).name || a;
+  const n40 = b && (Object.values(astr.n40||{}).find(p => p && p.id === b) || {}).name || b;
+  $('astreinte').innerHTML = [['33',n33],['40',n40]].map(([d,n]) => `<div><small>Astreinte ${d}</small><b>${esc(n ? n[0].toUpperCase()+n.slice(1) : '–')}</b></div>`).join('');
+}
+let signal = null;
+function afficheSignal(){
+  const l = Object.values(signal || {}).filter(s => s && typeof s === 'object' && !/(r[ée]solu|cl[ôo]tur|ferm[ée])/i.test(s.status || ''))
+    .sort((a,b) => String(b.time||'').localeCompare(String(a.time||'')));
+  const z = $('sig'); z.hidden = !l.length || (perso.blocs||{}).signalements === false;
+  if (l.length) z.textContent = `🚨 ${l.length} signalement${l.length>1?'s':''} ouvert${l.length>1?'s':''} · ${l.slice(0,2).map(s => `${s.farm||'?'} : ${s.description||s.type||''}`).join('  ·  ')}`;
+}
+
+// ── Blocs et réglages ────────────────────────────────────
+const BLOCS = {controles:'🌙 Contrôle du soir', resultats:'📊 Résultats des fermes', notes:'📝 Pense-bête', planning:'📅 Planning', astreinte:'📞 Astreinte', signalements:'🚨 Signalements'};
+function appliqueBlocs(){
+  const b = perso.blocs || {};
+  ['resultats','notes','planning'].forEach(k => $('c-'+k).hidden = b[k] === false);
+  // Le contrôle du soir n'apparaît que lorsqu'au moins un bâtiment du jour est validé
+  const soir = Object.keys(controles[cle(decale(0))] || {}).length > 0 || erreursCtrl.size > 0;
+  $('c-controles').hidden = b.controles === false || !soir;
+  document.querySelector('.col.g').classList.toggle('soir', !$('c-controles').hidden);
+  $('astreinte').hidden = b.astreinte === false;
+  document.querySelectorAll('.col').forEach(c => c.hidden = ![...c.children].some(x => !x.hidden));
+  afficheSignal();
+}
+function afficheReglages(){
+  $('lstNotes').innerHTML = listeNotes().map(n => `<div class="item"><span class="${n.fait?'fait':''}">${n.important?'❗ ':''}${esc(n.texte)}</span><button type="button" data-sup="notes/${esc(n.id)}" aria-label="Supprimer la note">🗑️</button></div>`).join('');
+  $('lstRdv').innerHTML = listeRdv().map(r => `<div class="item"><span class="${r.fait?'fait':''}"><b>${jourMois(r.date)}${r.heure?' '+esc(r.heure):''}</b> ${esc(r.texte)}</span><button type="button" data-sup="rdv/${esc(r.id)}" aria-label="Supprimer du planning">🗑️</button></div>`).join('');
+  $('lstBlocs').innerHTML = Object.entries(BLOCS).map(([k,t]) => `<label class="coche"><input type="checkbox" data-bloc="${k}" ${(perso.blocs||{})[k]===false?'':'checked'}> ${t}</label>`).join('');
+}
+$('fNote').addEventListener('submit', async e => { e.preventDefault(); const t = $('noteTxt').value.trim(); if (!t) return message('Écrivez d\'abord la note', true);
+  try { await ecrit(db.ref(RACINE+'/notes').push({texte:t, important:$('noteImp').checked, ts:Date.now()})); $('noteTxt').value=''; $('noteImp').checked=false; message('Note ajoutée'); } catch(_){} });
+$('fRdv').addEventListener('submit', async e => { e.preventDefault(); const t = $('rdvTxt').value.trim(), d = $('rdvDate').value; if (!t || !d) return message('Il faut une tâche et une date', true);
+  if (d < cle(decale(0))) return message('Cette date est déjà passée', true);
+  try { await ecrit(db.ref(RACINE+'/rdv').push({texte:t, date:d, heure:$('rdvHeure').value || ''})); $('rdvTxt').value=''; $('rdvHeure').value=''; message('Ajouté au planning'); } catch(_){} });
+$('reglages').addEventListener('click', e => { const b = e.target.closest('[data-sup]'); if (b && confirm('Supprimer cette ligne ?')) ecrit(db.ref(`${RACINE}/${b.dataset.sup}`).remove()).catch(()=>{}); });
+$('lstBlocs').addEventListener('change', e => { const k = e.target.dataset.bloc; if (k) ecrit(db.ref(`${RACINE}/blocs/${k}`).set(e.target.checked)).catch(()=>afficheReglages()); });
+function vue(){ const r = location.hash === '#reglages'; $('reglages').hidden = !r; $('panneau').hidden = r; nuit(); scrollTo(0,0); }
+$('btnReg').onclick = () => location.hash = 'reglages';
+document.querySelectorAll('.plus').forEach(b => b.onclick = () => { location.hash = 'reglages'; vue(); const c = $(b.dataset.vers); c.closest('form').scrollIntoView(); c.focus({preventScroll:true}); });
+$('btnVoir').onclick = () => location.hash = '';
+addEventListener('hashchange', () => { if ($('reglages').hidden === (location.hash === '#reglages')) vue(); });
+
+// ── Horloge, nuit, écran allumé ──────────────────────────
+let jourCourant = cle(new Date()), heureCourante = new Date().getHours();
+function nuit(){ const h = new Date().getHours(); document.body.classList.toggle('nuit', $('reglages').hidden && (h >= NUIT[0] || h < NUIT[1])); }
+function tic(){
+  const d = new Date();
+  $('heure').textContent = d.toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit'});
+  $('jour').textContent = d.toLocaleDateString('fr-FR',{weekday:'long',day:'numeric',month:'long'});
+  if (d.getHours() !== heureCourante) { heureCourante = d.getHours(); nuit(); if (db) { afficheControles(); affichePlanning(); } }
+  if (cle(d) !== jourCourant) { jourCourant = cle(d); if (db) { abonneControles(); afficheAstreinte(); afficheResultats(); affichePlanning(); majSemence(); } }
+}
+let verrou = null;
+async function garderAllume(){ try { if ('wakeLock' in navigator && !document.hidden && (!verrou || verrou.released)) verrou = await navigator.wakeLock.request('screen'); } catch(_){} }
+document.addEventListener('visibilitychange', garderAllume);
+document.addEventListener('click', garderAllume);
+
+$('rdvDate').value = cle(new Date());
+vue(); tic(); setInterval(tic, 1000); garderAllume();
+if (db) {
+  abonneControles(); afficheResultats(); affichePlanning(); afficheAstreinte(); afficheNotes(); afficheReglages();
+  let vu = false;
+  ecoute(db.ref('.info/connected'), '', v => { if (v) vu = true; $('etat').textContent = v ? '● En direct' : vu ? '○ Hors ligne, dernières données affichées' : 'Connexion…'; });
+  ecoute(db.ref(RACINE), 'notes', v => { v = v || {}; perso = {notes:v.notes||{}, rdv:v.rdv||{}, blocs:v.blocs||{}}; appliqueBlocs(); afficheNotes(); affichePlanning(); afficheReglages(); });
+  ecoute(db.ref('suivi_quotidien').orderByKey().limitToLast(30), 'resultats', v => { suivi = v || {}; afficheResultats(); afficheControles(); });
+  [['astreinte_soir','p33'],['astreinte33_personnes','n33'],['astreinte_soir_40','p40'],['astreinte_soir_40_persons','n40']]
+    .forEach(([p,k]) => ecoute(db.ref(p), '', v => { astr[k] = v; afficheAstreinte(); }));
+  ecoute(db.ref('afr_communication_incidents'), '', v => { signal = v; afficheSignal(); });
+  majSemence(); setInterval(majSemence, 5*60*1000);
+}
+</script>
+</body>
+</html>
