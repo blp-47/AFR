@@ -256,14 +256,6 @@ input[type="date"]:focus { border-color: var(--teal); }
   color: var(--muted);
   font-style: italic;
 }
-.sq-sync-note {
-  font-size: 11px;
-  font-style: italic;
-  color: var(--muted);
-  transition: color 0.3s;
-}
-.sq-sync-note.ok  { color: var(--green); }
-.sq-sync-note.err { color: var(--red); }
 
 /* ─── SUMMARY STRIP ─── */
 .summary-strip {
@@ -892,8 +884,8 @@ input[type="date"]:focus { border-color: var(--teal); }
     <span class="up-icon">📂</span>
     <div class="up-title">Déposer les fichiers Excel des bâtiments</div>
     <div class="up-sub">
-      Glisser-déposer ou cliquer · Accepte plusieurs fichiers simultanément<br>
-      <strong>NT1 · NV1 · NV2 · SG1 · SG2 · VS · ST…</strong>
+      Les données arrivent toutes seules des PC des fermes · dépôt manuel en secours<br>
+      <strong>NT1 · NT2 · NV1 · NV2 · SG1 · SG2 · SG3 · VS · ST…</strong>
     </div>
   </div>
 
@@ -918,7 +910,6 @@ input[type="date"]:focus { border-color: var(--teal); }
     <button class="btn btn-ghost" onclick="loadFirebaseSelectedOrLatest(false)">📥 Charger Firebase</button>
     <button class="btn btn-ghost" onclick="openSettings()">⚙️</button>
     <span class="save-note" id="save-note"></span>
-    <span class="sq-sync-note" id="sq-sync-note"></span>
   </div>
 
   <!-- Comparatif inter-bâtiments -->
@@ -1006,6 +997,7 @@ input[type="date"]:focus { border-color: var(--teal); }
       <div class="no-data-sub">Déposez les fichiers Excel de suivi de chaque bâtiment ci-dessus</div>
     </div>
   </div>
+  <div class="dashboard" id="males" style="margin-top:14px"></div>
 
 </main>
 
@@ -1192,8 +1184,6 @@ async function handleFiles(files) {
   }
 
   renderAll();
-  // ─ Sync automatique Suivi Quotidien après chargement des fichiers
-  autoSyncSuiviQuotidien().catch(e => console.warn('autoSyncSuiviQuotidien:', e));
   // ─ Analyse dans le temps : archive le profil par âge puis recharge l'historique
   (async () => {
     try { await archiveLotProfiles(); await loadLotHistories(); }
@@ -1246,60 +1236,17 @@ async function parseExcel(file) {
     const buf  = await readFileBuffer(file);
     const wb   = XLSX.read(buf, { type: 'array', cellDates: true });
 
-    // ─ ID sheet
-    const idR = sheetRows(wb, 'ID');
-    const batiment  = idR[3]?.[2];
-    const lot       = idR[5]?.[2];
-    const lotOrvia  = idR[5]?.[5];
-    const souche    = idR[1]?.[3];
-    const inuav     = idR[1]?.[6];
-    const naissance = idR[7]?.[2];
-    const transfert = idR[7]?.[5];
-
-    if (!batiment) throw new Error('Feuille ID introuvable ou vide');
-
-    // ─ Detect type
-    let type = null;
-    const b = batiment.toUpperCase();
-    if      (b.startsWith('NT')) type = 'NT';
-    else if (b.startsWith('NV')) type = 'NV';
-    else if (b.startsWith('SG')) type = 'SG';
-    else if (b.startsWith('ST')) type = 'NT';  // analogie NT
-    else if (b.startsWith('VS')) type = 'NV';  // analogie NV (à confirmer)
-    else throw new Error(`Type inconnu : ${batiment}`);
-
-    // ─ Parse sheets
-    const theoRows = wb.Sheets['THÉORIES'] ? sheetRows(wb, 'THÉORIES') : [];
-    const theory = {};   // age (semaine) → cibles souche
-    for (let i = 8; i < theoRows.length; i++) {   // données dès ligne 9 (idx 8)
-      const age = theoRows[i]?.[1];
-      if (typeof age !== 'number') continue;
-      theory[Math.round(age)] = {
-        ponteOrvia: theoRows[i][13],
-        ponteAfr:   theoRows[i][15],
-        mortSem:    theoRows[i][7],
-        viab:       theoRows[i][8],
-        poidsOeuf:  theoRows[i][11],
-        cumulOeufsOrvia: theoRows[i][18], // Cumul œufs/♀ ORVIA (info)
-        cumulOeufsAfr:   theoRows[i][19], // Cumul œufs/♀ AFR (info)
-        otvOrvia:   theoRows[i][24],   // Cumul OAC/♀ départ ORVIA
-        otvAfr:     theoRows[i][25]    // Cumul OAC/♀ départ AFR
-      };
+    const lire = n => wb.Sheets[n] ? sheetRows(wb, n) : null;
+    if (wb.Sheets['Identité']) {              // fichier mâles (NT2, SG3)
+      const m = construireMale(lire, file.name);
+      m.fichierDate = file.lastModified; males[m.batiment] = m;
+      chip.className = 'chip chip-ok'; chip.textContent = `✓ ${m.batiment} ♂ · ${m.lot || '?'}`;
+      return;
     }
-
-    store[batiment] = {
-      batiment, lot, lotOrvia, souche, inuav, type,
-      naissance: naissance instanceof Date ? naissance : null,
-      transfert: transfert instanceof Date ? transfert : null,
-      nbFRows:     sheetRows(wb, 'NB ♀'),
-      relevesRows: sheetRows(wb, 'Relevés'),
-      ponteRows:   sheetRows(wb, 'Ponte'),
-      iaRows:      wb.Sheets['IA'] ? sheetRows(wb, 'IA') : [],
-      reportNBRows: wb.Sheets['Report (NB)'] ? sheetRows(wb, 'Report (NB)') : [],
-      theory,
-      cfg:         CONFIGS[type],
-      filename:    file.name
-    };
+    const lu = construireBat(lire, file.name);
+    lu.fichierDate = file.lastModified;
+    store[lu.batiment] = lu;
+    const { batiment, lot } = lu;
 
     chip.className = 'chip chip-ok';
     chip.textContent = `✓ ${batiment} · ${lot || '?'}`;
@@ -1313,6 +1260,146 @@ async function parseExcel(file) {
       : `✗ ${short} — ${err.message}`;
     console.error(file.name, err);
   }
+}
+
+// ══════════════════════════════════════════════════════
+// CONSTRUCTION D'UN BÂTIMENT À PARTIR DES ONGLETS
+// Le nom du fichier n'est jamais utilisé : bâtiment, lot et colonnes sont
+// retrouvés par leurs titres, car les modèles Excel changent d'un lot à l'autre.
+// ══════════════════════════════════════════════════════
+const enDate = v => v instanceof Date ? v : (typeof v === 'number' && v > 20000 && v < 80000) ? new Date(Math.round((v - 25569) * 86400000)) : null;
+
+function valeurID(idR, re, rang = 0) {
+  for (let i = 0; i < Math.min(14, idR.length); i++)
+    for (let j = 0; j < (idR[i] || []).length; j++)
+      if (re.test(normTxt(idR[i][j])) && rang-- === 0) return idR[i][j + 1] ?? null;
+  return null;
+}
+const nomBat = v => String(v ?? '').toUpperCase().replace(/\s+/g, '');
+const estBat = v => /^(NT|NV|SG|ST|VS)\d*$/.test(nomBat(v));
+
+// Titres de chaque colonne (11 premières lignes)
+function titres(rows) {
+  const t = [];
+  for (let i = 0; i < DATA_START; i++) (rows[i] || []).forEach((v, j) => { if (typeof v === 'string') (t[j] = t[j] || []).push(normTxt(v)); });
+  return t;
+}
+function configColonnes(type, relevesRows, ponteRows) {
+  const base = CONFIGS[type], r = titres(relevesRows), p = titres(ponteRows);
+  const col = (t, ...res) => { const i = t.findIndex(x => x && res.every(re => x.some(v => re.test(v)))); return i < 0 ? null : i; };
+  const nids = col(r, /^% NIDS$/), pes = col(r, /^PESEES/), res = col(p, /^RESULTATS TECH/);
+  const rel = {
+    date:2, age:3,
+    alim_KG: col(r, /^NB KG/), alim_grsF: col(r, /^GR ?\/ ?♀/), livraison: col(r, /LIVRAISON/),
+    eau_L_SOL: nids && nids - 2, eau_L_NIDS: nids && nids - 1, eau_L_total: nids && nids + 1, eau_mLF: col(r, /^NBRE ML/),
+    poids_p1: pes, cv_p1: pes && pes + 1, poids_p2: pes && pes + 2, cv_p2: pes && pes + 3
+  };
+  const poids = p.findIndex((x, i) => res != null && i >= res && x && x.some(v => /^POIDS$/.test(v)));
+  const pte = {
+    date:2, age:3,
+    sol: col(p, /^TOTAL$/, /^SOL$/), nids: col(p, /^TOTAL$/, /^NIDS$/), total: col(p, /^TOTAL$/, /^ŒUFS$/),
+    decl_total: col(p, /^TOTAL TRI$/), oac: col(p, /^OAC$/), poids_oeuf: poids < 0 ? null : poids
+  };
+  const complet = o => Object.values(o).every(v => v != null);
+  const nouveau = r.some(x => x && x.some(v => /STOCK SILOS/.test(v)));
+  if (nouveau && !(complet(rel) && complet(pte))) throw new Error('Colonnes non reconnues dans Relevés ou Ponte');
+  return { nbF: base.nbF, releves: complet(rel) ? rel : base.releves, ponte: complet(pte) ? pte : base.ponte };
+}
+// Remet les lignes d'un onglet en face des mêmes dates que l'onglet de référence
+// (selon le modèle, les données commencent ligne 12 ou 13).
+function aligner(ref, rows) {
+  const parDate = {};
+  rows.forEach(x => { const k = x && cellKey(x[2]); if (k) parDate[k] = x; });
+  if (!Object.keys(parDate).length) return rows;
+  return ref.map((x, i) => { const k = x && cellKey(x[2]); return k ? (parDate[k] || []) : (i < DATA_START ? rows[i] || [] : []); });
+}
+
+function construireBat(lire, fichier) {
+  const oblige = n => { const r = lire(n); if (!r) throw new Error(`Feuille "${n}" introuvable`); return r; };
+  const idR = oblige('ID');
+  const batiment = nomBat([valeurID(idR, /^N° ?BATIMENT/), idR[3]?.[2], idR[5]?.[2]].find(estBat));
+  if (!batiment) throw new Error('Bâtiment non reconnu dans la feuille ID');
+  const type = { NT:'NT', ST:'NT', NV:'NV', VS:'NV', SG:'SG' }[batiment.slice(0, 2)];   // ST comme NT, VS comme NV
+  const nbFRows = oblige('NB ♀'), relevesRows = oblige('Relevés'), ponteRows = oblige('Ponte');
+
+  const theoRows = lire('THÉORIES') || [];
+  const theory = {};   // age (semaine) → cibles souche
+  for (let i = 8; i < theoRows.length; i++) {   // données dès ligne 9 (idx 8)
+    const age = theoRows[i]?.[1];
+    if (typeof age !== 'number') continue;
+    theory[Math.round(age)] = {
+      ponteOrvia: theoRows[i][13],
+      ponteAfr:   theoRows[i][15],
+      mortSem:    theoRows[i][7],
+      viab:       theoRows[i][8],
+      poidsOeuf:  theoRows[i][11],
+      cumulOeufsOrvia: theoRows[i][18], // Cumul œufs/♀ ORVIA (info)
+      cumulOeufsAfr:   theoRows[i][19], // Cumul œufs/♀ AFR (info)
+      otvOrvia:   theoRows[i][24],   // Cumul OAC/♀ départ ORVIA
+      otvAfr:     theoRows[i][25]    // Cumul OAC/♀ départ AFR
+    };
+  }
+  return {
+    batiment, type,
+    lot:       valeurID(idR, /^N° ?LOT/) ?? idR[5]?.[2],
+    lotOrvia:  valeurID(idR, /^N° ?LOT/, 1) ?? idR[5]?.[5],
+    souche:    valeurID(idR, /^SOUCHE/) ?? idR[1]?.[3],
+    inuav:     valeurID(idR, /^INUAV/) ?? idR[1]?.[6],
+    naissance: enDate(valeurID(idR, /NEES LE/) ?? idR[7]?.[2]),
+    transfert: enDate(valeurID(idR, /TRANSFER/) ?? idR[7]?.[5]),
+    nbFRows, relevesRows: aligner(nbFRows, relevesRows), ponteRows: aligner(nbFRows, ponteRows),
+    reportNBRows: lire('Report (NB)') || [],
+    theory, cfg: configColonnes(type, relevesRows, ponteRows), filename: fichier
+  };
+}
+
+// ─── MÂLES (NT2, SG3) : un fichier par groupe de rangées ───
+const males = {};      // { 'NT2 A-F': { batiment, lot, serie:[…] } }
+function construireMale(lire, fichier) {
+  const id = lire('Identité') || [], eff = lire('Effectifs'), rel = lire('Relevés'), pro = lire('Production');
+  if (!eff || !rel || !pro) throw new Error('Fichier mâles incomplet');
+  const bat = nomBat(id[5]?.[2]);
+  const rangees = { A:'A-F', G:'G-L' }[normTxt(rel[8]?.[25])];
+  if (!estBat(bat) || !rangees) throw new Error('Bâtiment ou rangées non reconnus');
+  const r = aligner(eff, rel), p = aligner(eff, pro), auj = todayKey(), serie = [];
+  eff.forEach((x, i) => {
+    const key = x && cellKey(x[2]);
+    if (!key || key > auj) return;
+    const n = (l, c) => numAt(l, c);
+    if (!(n(r[i], 16) > 0 || n(p[i], 39) > 0)) return;      // jour non saisi
+    serie.push({ key, age:n(x, 4), fin:n(x, 20), eauL:n(r[i], 16), eauMl:n(r[i], 17), tMin:n(r[i], 22), tMax:n(r[i], 23),
+      ok:n(p[i], 38), testes:n(p[i], 39), tubes:n(p[i], 40), ml:n(p[i], 41) });
+  });
+  return { batiment: bat + ' ' + rangees, lot: id[9]?.[2], serie, filename: fichier };
+}
+function alertesMale(m) {
+  const s = m.serie.filter(x => x.key <= targetKey && x.eauL > 0), last = s[s.length - 1];
+  if (!last) return [];
+  const add = (level, icon, type, txt) => ({ level, icon, type, txt, bat:m.batiment, dateKey:last.key });
+  const out = [], avg = s.length >= 4 ? avgOf(s.slice(-8, -1), x => x.eauL) : null;
+  if (avg) {
+    const dev = (last.eauL - avg) / avg * 100, d = `(${fmt(last.eauL)} L vs moy. 7j ${fmt(avg)} L)`;
+    if (dev <= -TH.eauDropR) out.push(add('red', '💧', 'Eau', `Chute d'eau ${dev.toFixed(0)} % ${d}`));
+    else if (dev <= -TH.eauDropO) out.push(add('orange', '💧', 'Eau', `Baisse d'eau ${dev.toFixed(0)} % ${d}`));
+    else if (dev >= TH.eauRise) out.push(add('orange', '💧', 'Eau', `Hausse d'eau +${dev.toFixed(0)} % ${d}`));
+  }
+  return out.concat(alerteRetard(m.batiment, last.key));
+}
+function renderMales() {
+  const z = document.getElementById('males'); if (!z) return;
+  const l = Object.values(males).sort((a, b) => a.batiment.localeCompare(b.batiment));
+  z.innerHTML = l.map(m => {
+    const s = m.serie.filter(x => x.key <= targetKey), last = s[s.length - 1];
+    if (!last) return '';
+    const don = [...s].reverse().find(x => x.testes > 0);
+    const lig = (i, n, v, sub) => `<div class="ind-row"><div class="ind-left"><span class="ind-icon">${i}</span><span class="ind-name">${n}</span></div><div class="ind-right"><div class="ind-main">${v}</div><div class="ind-sub">${sub}</div></div></div>`;
+    return `<div class="bat-card" style="cursor:default"><div class="card-head"><div><div class="card-bat-name">${esc(m.batiment)} ♂</div><div class="card-bat-lot">${esc(m.lot || '')}</div></div><div class="card-right"><div class="card-age">${fmt(last.age)} <span class="card-age-unit">sem</span></div><div class="card-date-str">${keyToFr(last.key, false)}</div></div></div><div class="card-body">`
+      + lig('🦆', 'Effectif ♂', fmt(last.fin), '')
+      + lig('💧', 'Eau', `${fmt(last.eauL)} L`, last.eauMl != null ? `${fmt(last.eauMl)} ml/animal` : '')
+      + lig('🌡️', 'Température', last.tMin != null ? `${fmt(last.tMin, 1)} – ${fmt(last.tMax, 1)} °C` : '—', '')
+      + lig('🧪', 'Donneurs', don ? `${fmt(don.ok)} / ${fmt(don.testes)}` : '—', don ? `${pct(don.ok / don.testes * 100, 0)} · ${fmt(don.tubes, 1)} tubes · le ${keyToFr(don.key, false)}` : '')
+      + '</div></div>';
+  }).join('');
 }
 
 function sheetRows(wb, sheetName) {
@@ -1758,6 +1845,27 @@ function avgOf(arr, sel) {
 
 // Ligne considérée comme réellement renseignée : on ne se base pas seulement
 // sur l'effectif, car les lignes futures peuvent déjà contenir des formules.
+// Dernier jour réellement saisi d'un bâtiment, au plus tard le jour affiché.
+// Sans cela, un bâtiment pas encore saisi aujourd'hui sort de fausses alertes « Eau à 0 ».
+function jourBat(bat) {
+  let k = null;
+  for (const x of extractSeries(bat)) if (x.key <= targetKey && hasDailyDataPoint(x)) k = x.key;
+  return k;
+}
+function avecJour(bat, fn) {
+  const avant = targetKey, k = jourBat(bat);
+  if (k) targetKey = k;
+  try { return fn(); } finally { targetKey = avant; }
+}
+function alerteRetard(nom, dernier) {
+  const jours = Math.round((Date.parse(todayKey()) - Date.parse(dernier)) / 86400000);
+  if (jours < 2 || targetKey < latestAvailableDataKey()) return [];     // normal, ou consultation du passé
+  return [{ level:'orange', icon:'🕘', type:'Saisie', bat:nom, dateKey:dernier, txt:`Pas de saisie reçue depuis le ${keyToFr(dernier, false)}` }];
+}
+function alertesBat(bat) {
+  const k = jourBat(bat);
+  return [...avecJour(bat, () => [...detectInputErrors(bat), ...detectAnomalies(bat), ...detectTrendAlerts(bat)]), ...(k ? alerteRetard(bat.batiment, k) : [])];
+}
 function hasDailyDataPoint(x) {
   return !!x && (
     (x.eauL != null && x.eauL > 0) ||
@@ -1777,6 +1885,7 @@ function latestAvailableDataKey() {
       if (!best || k > best) best = k;
     }
   });
+  Object.values(males).forEach(m => { const k = m.serie.length ? m.serie[m.serie.length - 1].key : null; if (k && (!best || k > best)) best = k; });
   return best;
 }
 
@@ -2580,6 +2689,8 @@ function renderCard(bat) {
 function renderAll() {
   const bats = Object.keys(store).sort();
   const dashboard = document.getElementById('dashboard');
+  if (bats.length) { firebaseSnapshotMode = false; firebaseSnapshot = null; }
+  renderMales();
 
   if (!bats.length) {
     dashboard.innerHTML = `<div class="no-data">
@@ -2597,13 +2708,13 @@ function renderAll() {
 
   const cards = bats.map(bn => {
     const bat = store[bn];
-    const d = extractDay(bat, targetKey);
+    const d = avecJour(bat, () => extractDay(bat, targetKey));
     totF += d.fin_glob  || 0;
     totM += d.mort_glob || 0;
     totP += d.ponte_total || 0;
     totO += d.oac || 0;
     totE += d.eau_L_tot || 0;
-    return renderCard(bat);
+    return avecJour(bat, () => renderCard(bat));
   });
 
   dashboard.innerHTML = cards.join('');
@@ -2616,7 +2727,7 @@ function renderAll() {
   // sous-titre morts : perte cumulée max parmi les bâtiments (réelle)
   let maxPerte = null;
   bats.forEach(bn => {
-    const d = extractDay(store[bn], targetKey);
+    const d = avecJour(store[bn], () => extractDay(store[bn], targetKey));
     if (d.perte && d.perte.lot != null) maxPerte = Math.max(maxPerte ?? 0, d.perte.lot * 100);
   });
   document.getElementById('s-mort-pct').textContent = maxPerte != null ? `perte max ${maxPerte.toFixed(1)} %` : '';
@@ -2648,8 +2759,9 @@ function renderAlerts(bats) {
   let all = [];
   bats.forEach(bn => {
     const bat = store[bn];
-    all = all.concat(detectInputErrors(bat), detectAnomalies(bat), detectTrendAlerts(bat));
+    all = all.concat(alertesBat(bat));
   });
+  Object.values(males).forEach(m => { all = all.concat(alertesMale(m)); });
   updateAlertHistory(all);
 
   // tri : rouge avant orange
@@ -2665,7 +2777,7 @@ function renderAlerts(bats) {
 
   const head = `<div class="alert-head">⚠️ Alertes du jour <span class="alert-count">${all.length}</span></div>`;
   const rows = all.map(a => `
-    <div class="alert-row ${a.level}" onclick="openDetail('${a.bat}')">
+    <div class="alert-row ${a.level}" ${store[a.bat] ? `onclick="openDetail('${a.bat}')"` : ''}>
       <span class="alert-ico">${a.icon}</span>
       <span class="alert-bat">${a.bat}</span>
       <span class="alert-txt">${a.txt}</span>
@@ -3317,7 +3429,7 @@ function toggleBenchmark() {
 
 function benchData() {
   if (firebaseSnapshotMode && firebaseSnapshot) return firebaseSnapshotBenchData();
-  return Object.keys(store).map(bn => {
+  return Object.keys(store).map(bn => avecJour(store[bn], () => {
     const d = extractDay(store[bn], targetKey);
     return {
       bat: bn,
@@ -3334,7 +3446,7 @@ function benchData() {
       score: getHealthScore(store[bn]).score,
       proj: projectionFinLot(store[bn])?.projectedOtv || null
     };
-  });
+  }));
 }
 
 function renderBenchmark() {
@@ -3579,12 +3691,15 @@ function exportExcel() {
 // ══════════════════════════════════════════════════════
 // RÉUNION DU MATIN / RAPPORT PDF / FIREBASE
 // ══════════════════════════════════════════════════════
-function meetingData() {
+function meetingData(jourExact = false) {
   const bats = Object.keys(store).sort();
   const rows = bats.map(bn => {
-    const bat = store[bn], d = extractDay(bat, targetKey), h = getHealthScore(bat);
-    const alerts = [...detectInputErrors(bat), ...detectAnomalies(bat), ...detectTrendAlerts(bat)];
-    return { bat:bn, d, h, alerts, proj:projectionFinLot(bat) };
+    const bat = store[bn];
+    const calcul = () => ({ bat:bn, d:extractDay(bat, targetKey), h:getHealthScore(bat), proj:projectionFinLot(bat),
+      alerts: jourExact ? [...detectInputErrors(bat), ...detectAnomalies(bat), ...detectTrendAlerts(bat)] : null });
+    const r = jourExact ? calcul() : avecJour(bat, calcul);
+    if (!r.alerts) r.alerts = alertesBat(bat);
+    return r;
   }).sort((a,b)=>a.h.score-b.h.score);
   return rows;
 }
@@ -3676,200 +3791,11 @@ function cleanForFirebase(value) {
   return null;
 }
 
-// ─────────────────────────────────────────────────────────────────────────────
-// SUIVI QUOTIDIEN — extraction depuis le store SuiviBandes + push Firebase
-// Miroir de la logique de SuiviQuotidien_eau_aliment11h.html, adapté pour
-// cellDates:true (les dates sont des objets JS Date, pas des numéros de série).
-// ─────────────────────────────────────────────────────────────────────────────
-
-function extractSuiviQuotidienFromStore(batObj) {
-  const ferme = batObj.batiment;
-  const isSG  = batObj.type === 'SG';
-
-  // Indices colonnes Ponte
-  const idxPonte    = isSG ? 32 : 28;
-  const idxDeclasse = isSG ? 36 : 32;
-  const idxSol      = isSG ? 37 : 33;
-
-  function cleanNum(v) {
-    if (v === null || v === undefined || v === '') return null;
-    if (typeof v === 'number' && isFinite(v)) return v;
-    const n = parseFloat(String(v).replace(/\s/g,'').replace(',','.').replace(/[^0-9.\-]/g,''));
-    return isNaN(n) ? null : n;
-  }
-  function memeJour(a, b) {
-    if (!(a instanceof Date) || !(b instanceof Date)) return false;
-    return a.getFullYear()===b.getFullYear() && a.getMonth()===b.getMonth() && a.getDate()===b.getDate();
-  }
-
-  // ── Ponte ──
-  let ponte = null, sol = null, declasse = null, datePonteObj = null, datePonteFr = null;
-  const ponteRows = batObj.ponteRows || [];
-  for (let i = ponteRows.length - 1; i >= 11; i--) {
-    const row = ponteRows[i];
-    if (!row) continue;
-    const vp = row[idxPonte];
-    if (typeof vp === 'number' && vp !== 0) {
-      ponte    = Math.round(vp * 100 * 100) / 100;
-      const vd = row[idxDeclasse]; declasse = vd ? Math.round(vd * 100 * 100) / 100 : 0;
-      const vs = row[idxSol];      sol      = vs ? Math.round(vs * 100 * 100) / 100 : 0;
-      const dv = row[2];  // col C
-      if (dv instanceof Date) {
-        datePonteObj = dv;
-        datePonteFr  = dv.toLocaleDateString('fr-FR');
-      }
-      break;
-    }
-  }
-
-  // ── Mortalité (NB ♀ : cols R+S+T+U = idx 17-20) ──
-  let mortalite = 0;
-  if (datePonteObj) {
-    const nbRows = batObj.nbFRows || [];
-    for (let i = nbRows.length - 1; i >= 11; i--) {
-      const row = nbRows[i];
-      if (!row) continue;
-      if (row[2] instanceof Date && memeJour(row[2], datePonteObj)) {
-        mortalite = (row[17]||0) + (row[18]||0) + (row[19]||0) + (row[20]||0);
-        break;
-      }
-    }
-  }
-
-  // ── Durée IA (feuille IA, col AS/AR selon type) ──
-  let dureeIA = null;
-  const idxDureeIA = isSG ? 44 : 43;
-  if (datePonteObj && batObj.iaRows && batObj.iaRows.length > 10) {
-    let totalMin = 0;
-    for (let i = 10; i < batObj.iaRows.length; i++) {
-      const row = batObj.iaRows[i];
-      if (!row) continue;
-      const dv = row[2];
-      if (!(dv instanceof Date) || !memeJour(dv, datePonteObj)) continue;
-      const dur = row[idxDureeIA];
-      if (typeof dur === 'number' && dur > 0) totalMin += Math.round(dur * 24 * 60);
-    }
-    if (totalMin > 0) {
-      const h = Math.floor(totalMin / 60), m = totalMin % 60;
-      dureeIA = `${String(h).padStart(2,'0')}:${String(m).padStart(2,'0')}`;
-    }
-  }
-
-  // ── Eau & Aliment 11h (feuille Relevés) ──
-  const eau11h = {}, aliment11h = {};
-  const relRows = batObj.relevesRows || [];
-  function lastVal(colIdx) {
-    for (let i = relRows.length - 1; i >= 10; i--) {
-      const n = cleanNum(relRows[i]?.[colIdx]);
-      if (n !== null) return n;
-    }
-    return null;
-  }
-  function setEau(key, col)     { const v = lastVal(col); if (v !== null) eau11h[key] = v; }
-  function setAlim(key, col)    { const v = lastVal(col); if (v !== null) aliment11h[key] = v; }
-
-  if (ferme === 'SG1') {
-    setEau('Compteur eau Sol P40', 15); setEau('Compteur eau Nid P40', 16);
-    setEau('Compteur eau Sol P41', 17); setEau('Compteur eau Nid P41', 18);
-    if (eau11h['Compteur eau Sol P40'] !== undefined) eau11h['Compteur eau Sol'] = eau11h['Compteur eau Sol P40'];
-    if (eau11h['Compteur eau Nid P40'] !== undefined) eau11h['Compteur eau Nid'] = eau11h['Compteur eau Nid P40'];
-    setAlim('Compteur aliment P40', 4); setAlim('Compteur aliment P41', 8);
-    if (aliment11h['Compteur aliment P40'] !== undefined) aliment11h['Compteur aliment'] = aliment11h['Compteur aliment P40'];
-  } else if (ferme === 'SG2') {
-    setEau('Compteur eau Sol P50', 15); setEau('Compteur eau Nid P50', 16);
-    setEau('Compteur eau Sol P51', 17); setEau('Compteur eau Nid P51', 18);
-    if (eau11h['Compteur eau Sol P50'] !== undefined) eau11h['Compteur eau Sol'] = eau11h['Compteur eau Sol P50'];
-    if (eau11h['Compteur eau Nid P50'] !== undefined) eau11h['Compteur eau Nid'] = eau11h['Compteur eau Nid P50'];
-    setAlim('Compteur aliment P50', 4); setAlim('Compteur aliment P51', 8);
-    if (aliment11h['Compteur aliment P50'] !== undefined) aliment11h['Compteur aliment'] = aliment11h['Compteur aliment P50'];
-  } else if (ferme === 'NT1' || ferme === 'NT2') {
-    setEau('Compteur eau Sol', 15); setEau('Compteur eau Nid', 16);
-    setAlim('Compteur aliment', 4);
-  } else if (ferme === 'NV1' || ferme === 'NV2') {
-    setEau('Compteur eau Sol', 14); setEau('Compteur eau Nid', 15);
-    setAlim('Compteur aliment', 4);
-  } else {
-    // ST*, VS* et autres : même structure NT par défaut
-    setEau('Compteur eau Sol', 15); setEau('Compteur eau Nid', 16);
-    if (eau11h['Compteur eau Sol'] !== undefined) eau11h["Compteur d'eau"] = eau11h['Compteur eau Sol'];
-    setAlim('Compteur aliment', 4);
-  }
-
-  return {
-    ferme,
-    dateKey:     todayKey(),
-    date:        new Date().toLocaleDateString('fr-FR'),
-    dateFichier: datePonteFr || null,
-    ponte:       ponte ?? '–',
-    sol:         sol ?? '–',
-    declasse:    declasse ?? '–',
-    mortalite:   mortalite,
-    dureeIA:     dureeIA ?? '–',
-    eau11h,
-    aliment11h
-  };
-}
-
-async function autoSyncSuiviQuotidien() {
-  const bats = Object.values(store);
-  if (!bats.length) return;
-
-  const note = document.getElementById('sq-sync-note');
-  if (note) { note.className = 'sq-sync-note'; note.textContent = '⏳ Sync Suivi Quotidien…'; }
-
-  let db;
-  try { db = initFirebaseAFR(); }
-  catch (e) {
-    console.warn('autoSyncSuiviQuotidien — Firebase non dispo :', e);
-    if (note) { note.className = 'sq-sync-note err'; note.textContent = '✗ Suivi Quotidien non synchronisé (Firebase)'; }
-    return;
-  }
-
-  const dateKey = todayKey();
-  const synced = [], errors = [];
-
-  for (const batObj of bats) {
-    try {
-      const d = extractSuiviQuotidienFromStore(batObj);
-      const payload = cleanForFirebase({
-        date:        d.date,
-        dateKey:     d.dateKey,
-        dateFichier: d.dateFichier || null,
-        eau11h:      d.eau11h,
-        aliment11h:  d.aliment11h,
-        ponte:       d.ponte,
-        sol:         d.sol,
-        declasse:    d.declasse,
-        mortalite:   d.mortalite,
-        dureeIA:     d.dureeIA,
-        updatedAt:   new Date().toISOString(),
-        source:      'suiviBandes_auto'
-      });
-      await db.ref(`suivi_quotidien/${dateKey}/${d.ferme}`).update(payload);
-      synced.push(d.ferme);
-    } catch (e) {
-      console.warn('autoSyncSuiviQuotidien —', batObj.batiment, e);
-      errors.push(batObj.batiment);
-    }
-  }
-
-  if (note) {
-    if (errors.length === 0) {
-      note.className = 'sq-sync-note ok';
-      note.textContent = `✓ Suivi Quotidien synchronisé (${synced.join(', ')}) · ${new Date().toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit'})}`;
-    } else {
-      note.className = 'sq-sync-note err';
-      note.textContent = `⚠ Suivi Quotidien : ${synced.length} OK, erreurs : ${errors.join(', ')}`;
-    }
-  }
-  console.info('autoSyncSuiviQuotidien :', synced.length, 'OK', errors.length ? '/ erreurs : '+errors : '');
-}
-
 function buildBandesPayloadForDate(dateKey){
   const __prevTK = targetKey;
   targetKey = dateKey;
   try {
-    const rows = meetingData().map(r => ({
+    const rows = meetingData(true).map(r => ({
       batiment: r.bat,
       date: targetKey,
       score: r.h.score,
@@ -4074,6 +4000,7 @@ function renderFirebaseSnapshot(payload) {
   document.getElementById('s-eau').textContent = fmt(totE);
   document.getElementById('summary-strip').style.display = 'grid';
 
+  document.getElementById('males').innerHTML = '';
   dashboard.innerHTML = rows.map(renderFirebaseSnapshotCard).join('');
   renderFirebaseSnapshotAlerts(rows);
   document.getElementById('save-note').textContent = `${rows.length} bâtiment${rows.length>1?'s':''} chargé${rows.length>1?'s':''} depuis Firebase`;
@@ -4179,11 +4106,75 @@ function exportFirebaseSnapshotPDF() {
   setTimeout(()=>{ w.focus(); w.print(); }, 400);
 }
 
-// Auto-chargement silencieux du dernier enregistrement Firebase au démarrage.
+// ─────────────────────────────────────────────────────
+// DONNÉES DES PC DES FERMES (temps réel)
+// Le programme AFR_Bandes de chaque PC envoie, à chaque enregistrement Excel,
+// les tableaux utiles dans suiviBandesFichiers/{bâtiment}. Les calculs restent ici.
+// ─────────────────────────────────────────────────────
+const CHEMIN_PC = 'suiviBandesFichiers';
+const MODE_PANNEAU = new URLSearchParams(location.search).has('panneau');   // moteur invisible de Panneau.html
+const recusPC = {};
+let premierEnvoiPC = true;
+
+function lireEnvoiPC(e) {
+  const lire = n => typeof (e.feuilles || {})[n] === 'string' ? JSON.parse(e.feuilles[n]) : null;
+  const noms = { 'ID':'id', 'NB ♀':'nb', 'Relevés':'releves', 'Ponte':'ponte', 'THÉORIES':'theories', 'Report (NB)':'report', 'Identité':'id', 'Effectifs':'effectifs', 'Production':'production' };
+  const x = (e.sexe === 'M' ? construireMale : construireBat)(n => lire(noms[n]), e.fichier || '');
+  x.fichierDate = Date.parse(e.modifie) || 0;
+  return x;
+}
+function recoitPC(tout) {
+  let change = false;
+  const bar = document.getElementById('status-bar');
+  const suivaitDernier = !Object.keys(recusPC).length || targetKey >= (latestAvailableDataKey() || '');
+  Object.entries(tout || {}).forEach(([cle, e]) => {
+    if (!e || recusPC[cle] === e.envoye) return;
+    recusPC[cle] = e.envoye;
+    let chip = document.getElementById('chip-pc-' + cle);
+    if (!chip) { chip = document.createElement('div'); chip.id = 'chip-pc-' + cle; bar.appendChild(chip); }
+    try {
+      const x = lireEnvoiPC(e), dest = e.sexe === 'M' ? males : store, deja = dest[x.batiment];
+      if (deja && deja.fichierDate > x.fichierDate) return;      // un fichier plus récent a été déposé à la main
+      dest[x.batiment] = x; change = true;
+      chip.className = 'chip chip-ok';
+      chip.textContent = `📡 ${x.batiment} · ${x.lot || '?'} · enregistré le ${new Date(x.fichierDate).toLocaleString('fr-FR', { day:'2-digit', month:'2-digit', hour:'2-digit', minute:'2-digit' })}`;
+    } catch (err) {
+      console.error(cle, err);
+      chip.className = 'chip chip-err'; chip.textContent = `✗ ${cle} — ${err.message}`;
+    }
+  });
+  if (!change) return;
+  if (MODE_PANNEAU) { envoiePanneau(); return; }
+  if (firebaseSnapshotMode) return;                               // consultation d'une ancienne synthèse
+  document.getElementById('ctrl-bar').style.display = 'flex';
+  if (suivaitDernier) { targetKey = latestAvailableDataKey() || targetKey; document.getElementById('date-picker').value = targetKey; }
+  renderAll();
+  if (premierEnvoiPC) {
+    premierEnvoiPC = false;
+    (async () => { try { await archiveLotProfiles(); await loadLotHistories(); } catch (e) { console.warn('historique bandes:', e); } })();
+  }
+}
+// Résumé transmis au panneau des salles de pause
+function envoiePanneau(erreur) {
+  if (parent === window) return;
+  targetKey = todayKey();
+  const bats = erreur ? [] : [
+    ...Object.values(store).map(b => { const h = avecJour(b, () => getHealthScore(b)); return { bat:b.batiment, date:jourBat(b), score:h.score, cls:h.cls, alertes:alertesBat(b) }; }),
+    ...Object.values(males).map(m => ({ bat:m.batiment, date:m.serie.length ? m.serie[m.serie.length - 1].key : null, score:null, alertes:alertesMale(m) }))
+  ].filter(b => b.date);
+  parent.postMessage({ source:'suivibandes', erreur:erreur || null, bats: JSON.parse(JSON.stringify(bats)) }, location.protocol === 'file:' ? '*' : location.origin);
+}
+
 window.addEventListener('DOMContentLoaded', () => {
-  setTimeout(() => {
-    if (!Object.keys(store).length) loadFirebaseSelectedOrLatest(true);
-  }, 700);
+  let recu = false;
+  const secours = () => { if (!recu && !MODE_PANNEAU && !Object.keys(store).length) loadFirebaseSelectedOrLatest(true); };
+  try {
+    initFirebaseAFR().ref(CHEMIN_PC).on('value', s => {
+      if (s.exists()) { recu = true; recoitPC(s.val()); }
+      else { secours(); if (MODE_PANNEAU) envoiePanneau('Aucune donnée reçue des fermes'); }
+    }, e => { console.error(e); secours(); if (MODE_PANNEAU) envoiePanneau('Lecture refusée par la base'); });
+  } catch (e) { console.error(e); if (MODE_PANNEAU) envoiePanneau('Base de données injoignable'); }
+  if (MODE_PANNEAU) setInterval(() => { if (recu) envoiePanneau(); }, 600000);     // changement de jour, retards de saisie
 });
 // ══════════════════════════════════════════════════════
 // RÉGLAGES SEUILS

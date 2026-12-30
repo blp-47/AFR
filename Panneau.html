@@ -25,10 +25,11 @@ body.nuit{
 /* Une couleur par encadré : --c = bandeau, --t = fond teinté */
 #c-controles{--c:linear-gradient(100deg,#4338ca,#6d28d9);--l:#6d28d9;--t:#f1efff}
 #c-resultats{--c:linear-gradient(100deg,#0f766e,#0b6b83);--l:#0f766e;--t:#e6f7f5}
+#c-bandes{--c:linear-gradient(100deg,#1d4ed8,#0369a1);--l:#1d4ed8;--t:#e8f1fd}
 #c-notes{--c:linear-gradient(100deg,#b45309,#c2410c);--l:#c2410c;--t:#fff6e0}
 #c-planning{--c:linear-gradient(100deg,#be185d,#9d174d);--l:#be185d;--t:#fdeef5}
 .nuit #c-controles{--c:#2c2566;--t:#110f24}.nuit #c-resultats{--c:#0c4742;--t:#081a1b}
-.nuit #c-notes{--c:#66320a;--t:#1c1309}.nuit #c-planning{--c:#631036;--t:#1d0a13}
+.nuit #c-bandes{--c:#12306b;--t:#0a1424}.nuit #c-notes{--c:#66320a;--t:#1c1309}.nuit #c-planning{--c:#631036;--t:#1d0a13}
 *{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
 [hidden]{display:none!important}
 html,body{height:100%}
@@ -62,6 +63,7 @@ button,input,textarea{font:inherit;color:inherit}
 @media (prefers-reduced-motion:reduce){.carte.neuf{animation:none;outline:3px solid var(--l)}}
 
 #c-controles{flex:0 1 auto}
+.col.d>#c-bandes{flex:0 0 auto;max-height:62%}.col.d>#c-bandes:not(:has(~ .carte:not([hidden]))){flex:1;max-height:none}
 .bats{display:grid;gap:.5em;margin-bottom:.5em}.bats:last-child{margin:0}
 .b4{grid-template-columns:repeat(4,minmax(0,1fr))}.b3{grid-template-columns:repeat(3,minmax(0,1fr))}
 .bat{border-radius:.75em;padding:.45em .6em;background:var(--carte);border-top:.28em solid var(--vert);font-size:.9em}
@@ -88,6 +90,11 @@ td small{font-weight:500;color:var(--doux);font-size:.72em}
 .sem>div{flex:1;background:var(--carte);border-radius:.6em;padding:.4em .65em;font-size:.9em}
 .sem b{font-size:1.2em}
 
+.det{background:var(--carte);border-radius:.6em;border-left:.35em solid var(--orange);padding:.4em .65em;margin-bottom:.4em}
+.det.red{border-color:var(--rouge)}
+.det b{font-size:1.1em}.det small{color:var(--doux);font-size:.8em}
+.det div{padding:.1em 0;overflow-wrap:anywhere}.det .red{color:var(--rouge);font-weight:700}
+.ras{color:var(--vert);font-weight:600;padding:.2em 0}
 .note{display:flex;align-items:flex-start;gap:.5em;width:100%;text-align:left;background:var(--carte);border:0;border-radius:.6em;margin-bottom:.4em;padding:.45em .65em;min-height:44px;cursor:pointer}
 .note i{flex:none;width:1.15em;height:1.15em;border:2px solid var(--doux);border-radius:.3em;margin-top:.08em;font-style:normal;font-size:.95em;line-height:1;text-align:center}
 .note.imp{font-weight:700;color:var(--rouge)}.note.imp i{border-color:var(--rouge)}
@@ -154,6 +161,7 @@ td small{font-weight:500;color:var(--doux);font-size:.72em}
       <section class="carte" id="c-resultats"><h2>📊 Résultats des fermes</h2><div class="corps" id="resultats"></div></section>
     </div>
     <div class="col d">
+      <section class="carte" id="c-bandes"><h2>🔎 À surveiller <span id="nbDet"></span></h2><div class="corps" id="bandes"><div class="vide">Chargement…</div></div></section>
       <section class="carte" id="c-notes"><h2>📝 Pense-bête <span id="nbNotes"></span><button class="plus" data-vers="noteTxt" aria-label="Ajouter une note">＋</button></h2><div class="corps" id="notes"></div></section>
       <section class="carte" id="c-planning"><h2>📅 Planning <span id="nbRdv"></span><button class="plus" data-vers="rdvTxt" aria-label="Ajouter une tâche au planning">＋</button></h2><div class="corps" id="planning"></div></section>
     </div>
@@ -197,6 +205,9 @@ const FIREBASE_CONFIG = {
 };
 const RACINE = 'panneau_afr';               // seul chemin où cette page écrit
 const NUIT = [22, 6];                       // affichage sombre de 22 h à 6 h
+
+// Panneau.html?ferme=NT (ou NV, SG…) : écran de salle de pause. Pense-bête, planning et réglages masqués, alertes de la ferme seule.
+const FERME = ((new URLSearchParams(location.search).get('ferme') || '').toUpperCase().match(/^(NT|NV|SG|ST|VS)$/) || [])[1] || '';
 
 // ── Outils ───────────────────────────────────────────────
 const $ = id => document.getElementById(id);
@@ -304,6 +315,36 @@ function abonneControles(){
     }, e => { console.error(g.col, e); erreursCtrl.add(g.col); afficheControles(); })));
 }
 
+// ── Détections de SuiviBandes ────────────────────────────
+// SuiviBandes tourne en page invisible et transmet ses alertes : un seul endroit pour les calculs et les seuils.
+let bandes = null, alertesConnues = null;
+function afficheBandes(){
+  if (!bandes) return;
+  if (bandes.erreur) { $('bandes').innerHTML = `<div class="vide">⚠ ${esc(bandes.erreur)}</div>`; $('nbDet').textContent = ''; return; }
+  const auj = cle(decale(0)), l = bandes.bats.filter(b => !FERME || b.bat.startsWith(FERME)).sort((a,b) => a.bat.localeCompare(b.bat));
+  const grave = b => b.alertes.some(a => a.level === 'red'), pb = l.filter(b => b.alertes.length).sort((a,b) => grave(b) - grave(a)), ok = l.filter(b => !b.alertes.length);
+  const n = pb.reduce((t,b) => t + b.alertes.length, 0);
+  const jour = b => b.date < auj ? ` (${jourMois(b.date)})` : '';
+  $('nbDet').textContent = n ? `${n} point${n > 1 ? 's' : ''}` : '';
+  $('bandes').innerHTML = pb.map(b => `<div class="det ${grave(b) ? 'red' : ''}"><b>${esc(b.bat)}</b> <small>${b.score != null ? `score ${esc(b.score)}/100` : ''}${jour(b)}</small>`
+    + [...b.alertes].sort((x,y) => (y.level === 'red') - (x.level === 'red')).map(a => `<div class="${a.level === 'red' ? 'red' : ''}">${esc(a.icon)} ${esc(a.txt)}</div>`).join('') + '</div>').join('')
+    + (ok.length ? `<div class="ras">✔ Rien à signaler : ${ok.map(b => esc(b.bat + jour(b))).join(', ')}</div>` : '') || '<div class="vide">Aucune donnée reçue de cette ferme</div>';
+  const ids = new Set(pb.flatMap(b => b.alertes.map(a => b.bat + a.type + a.dateKey + a.level)));
+  if (alertesConnues && [...ids].some(i => !alertesConnues.has(i))) { const c = $('c-bandes'); c.classList.remove('neuf'); void c.offsetWidth; c.classList.add('neuf'); }
+  alertesConnues = ids;
+}
+let moteur = null;
+function lanceMoteur(actif){
+  if (!actif) { if (moteur) { moteur.remove(); moteur = null; } return; }
+  if (moteur) return;
+  moteur = document.createElement('iframe'); moteur.hidden = true; moteur.title = 'Calculs SuiviBandes'; moteur.src = 'SuiviBandes.html?panneau=1';
+  document.body.appendChild(moteur);
+}
+addEventListener('message', e => {
+  if (!moteur || e.source !== moteur.contentWindow || !e.data || e.data.source !== 'suivibandes') return;
+  bandes = e.data; afficheBandes();
+});
+
 // ── Résultats des fermes ─────────────────────────────────
 const FEMELLES = ['NT1','NV1','NV2','SG1','SG2'];
 let suivi = undefined, semence = {};
@@ -405,10 +446,11 @@ function afficheSignal(){
 }
 
 // ── Blocs et réglages ────────────────────────────────────
-const BLOCS = {controles:'🌙 Contrôle du soir', resultats:'📊 Résultats des fermes', notes:'📝 Pense-bête', planning:'📅 Planning', astreinte:'📞 Astreinte', signalements:'🚨 Signalements'};
+const BLOCS = {controles:'🌙 Contrôle du soir', bandes:'🔎 À surveiller (SuiviBandes)', resultats:'📊 Résultats des fermes', notes:'📝 Pense-bête', planning:'📅 Planning', astreinte:'📞 Astreinte', signalements:'🚨 Signalements'};
 function appliqueBlocs(){
   const b = perso.blocs || {};
-  ['resultats','notes','planning'].forEach(k => $('c-'+k).hidden = b[k] === false);
+  ['resultats','bandes','notes','planning'].forEach(k => $('c-'+k).hidden = b[k] === false || (!!FERME && (k === 'notes' || k === 'planning')));
+  lanceMoteur(b.bandes !== false);
   // Le contrôle du soir n'apparaît que lorsqu'au moins un bâtiment du jour est validé
   const soir = Object.keys(controles[cle(decale(0))] || {}).length > 0 || erreursCtrl.size > 0;
   $('c-controles').hidden = b.controles === false || !soir;
@@ -429,7 +471,7 @@ $('fRdv').addEventListener('submit', async e => { e.preventDefault(); const t = 
   try { await ecrit(db.ref(RACINE+'/rdv').push({texte:t, date:d, heure:$('rdvHeure').value || ''})); $('rdvTxt').value=''; $('rdvHeure').value=''; message('Ajouté au planning'); } catch(_){} });
 $('reglages').addEventListener('click', e => { const b = e.target.closest('[data-sup]'); if (b && confirm('Supprimer cette ligne ?')) ecrit(db.ref(`${RACINE}/${b.dataset.sup}`).remove()).catch(()=>{}); });
 $('lstBlocs').addEventListener('change', e => { const k = e.target.dataset.bloc; if (k) ecrit(db.ref(`${RACINE}/blocs/${k}`).set(e.target.checked)).catch(()=>afficheReglages()); });
-function vue(){ const r = location.hash === '#reglages'; $('reglages').hidden = !r; $('panneau').hidden = r; nuit(); scrollTo(0,0); }
+function vue(){ const r = location.hash === '#reglages' && !FERME; $('btnReg').hidden = !!FERME; $('reglages').hidden = !r; $('panneau').hidden = r; nuit(); scrollTo(0,0); }
 $('btnReg').onclick = () => location.hash = 'reglages';
 document.querySelectorAll('.plus').forEach(b => b.onclick = () => { location.hash = 'reglages'; vue(); const c = $(b.dataset.vers); c.closest('form').scrollIntoView(); c.focus({preventScroll:true}); });
 $('btnVoir').onclick = () => location.hash = '';
