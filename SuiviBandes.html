@@ -4260,14 +4260,16 @@ function recoitPC(tout) {
 // Chiffres des cartes, repris tels quels par le panneau
 function resumeBat(b) {
   const d = extractDay(b, targetKey), p = projectionFinLot(b);
-  return { lot:b.lot, age:d.age, eff:d.fin_glob, mort:d.mort_glob, ponte:d.taux_ponte, sol:d.pct_nids != null ? 100 - d.pct_nids : null, decl:d.decl_pct, oac:d.oac,
+  const j60 = selectedSeries(b).slice(-60), arr = v => v == null ? null : Math.round(v * 10) / 10;
+  const theo = x => { const t = b.theory[Math.round(x.age)]; return t && typeof t.ponteAfr === 'number' ? arr(t.ponteAfr * 100) : null; };
+  return { lot:b.lot, courbe:j60.map(x => arr(x.tp)), theo:j60.map(theo), age:d.age, eff:d.fin_glob, mort:d.mort_glob, ponte:d.taux_ponte, sol:d.pct_nids != null ? 100 - d.pct_nids : null, decl:d.decl_pct, oac:d.oac,
     cumul:d.otv ? d.otv.lot : null, afr:d.otv ? d.otv.thAfr : null, prev:p ? p.projectedOtv : null, prevAfr:p ? p.endTh : null,
     eau:d.eau_L_tot, eauMl:d.eau_mLF, alim:d.alim_grsF, poids:d.poidsOAC ? d.poidsOAC.value : null,
-    cpt:compteursEau(b).map(analyseCompteur).filter(a => a && a.key === d.actualKey).map(a => ({ nom:a.nom, l:a.l, etat:a.alerte ? a.alerte.level : '' })) };
+    cpt:compteursEau(b).map(analyseCompteur).filter(a => a && a.key === d.actualKey).map(a => ({ nom:a.nom, l:a.l, normal:a.normal ?? null, etat:a.alerte ? a.alerte.level : '' })) };
 }
 function resumeMale(m) {
   const s = m.serie, x = s[s.length - 1], don = [...s].reverse().find(y => y.testes > 0);
-  return x ? { male:true, lot:m.lot, age:x.age, eff:x.fin, eau:x.eauL, eauMl:x.eauMl, tMin:x.tMin, tMax:x.tMax, ok:don && don.ok, testes:don && don.testes, tubes:don && don.tubes, donDate:don && don.key } : null;
+  return x ? { male:true, eauJ:s.slice(-30).map(y => y.eauL), lot:m.lot, age:x.age, eff:x.fin, eau:x.eauL, eauMl:x.eauMl, tMin:x.tMin, tMax:x.tMax, ok:don && don.ok, testes:don && don.testes, tubes:don && don.tubes, donDate:don && don.key } : null;
 }
 // Résumé transmis au panneau des salles de pause
 function envoiePanneau(erreur) {
