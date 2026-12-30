@@ -1324,6 +1324,8 @@ function construireBat(lire, fichier) {
 
   const theoRows = lire('THÉORIES') || [];
   const theory = {};   // age (semaine) → cibles souche
+  // Aliment g/♀ : la colonne change selon le modèle de fichier, on la trouve par son titre
+  const colAlim = Math.max(-1, ...theoRows.slice(0, 8).map(l => (l || []).findIndex(v => /^ALIMENT.*GR/.test(normTxt(v)))));
   for (let i = 8; i < theoRows.length; i++) {   // données dès ligne 9 (idx 8)
     const age = theoRows[i]?.[1];
     if (typeof age !== 'number') continue;
@@ -1333,6 +1335,8 @@ function construireBat(lire, fichier) {
       mortSem:    theoRows[i][7],
       viab:       theoRows[i][8],
       poidsOeuf:  theoRows[i][11],
+      triAfr:     theoRows[i][22],   // % tri (déclassés) AFR
+      alimAfr:    colAlim >= 0 ? theoRows[i][colAlim] : age >= 30 ? 200 : null,   // le PC n'envoie pas cette colonne : 200 g dans tous les fichiers dès 30 sem
       cumulOeufsOrvia: theoRows[i][18], // Cumul œufs/♀ ORVIA (info)
       cumulOeufsAfr:   theoRows[i][19], // Cumul œufs/♀ AFR (info)
       otvOrvia:   theoRows[i][24],   // Cumul OAC/♀ départ ORVIA
@@ -4261,8 +4265,21 @@ function recoitPC(tout) {
 function resumeBat(b) {
   const d = extractDay(b, targetKey), p = projectionFinLot(b);
   const j60 = selectedSeries(b).slice(-60), arr = v => v == null ? null : Math.round(v * 10) / 10;
-  const theo = x => { const t = b.theory[Math.round(x.age)]; return t && typeof t.ponteAfr === 'number' ? arr(t.ponteAfr * 100) : null; };
-  return { lot:b.lot, courbe:j60.map(x => arr(x.tp)), theo:j60.map(theo), age:d.age, eff:d.fin_glob, mort:d.mort_glob, ponte:d.taux_ponte, sol:d.pct_nids != null ? 100 - d.pct_nids : null, decl:d.decl_pct, oac:d.oac,
+  const theo = c => j60.map(x => { const t = b.theory[Math.round(x.age)]; return t && typeof t[c] === 'number' ? arr(t[c] * 100) : null; });
+  // Couleurs du panneau : [limite du vert, limite de l'orange], d'après la théorie AFR à l'âge du lot
+  const t = b.theory[Math.round(d.age)] || {}, ok = v => typeof v === 'number' && v > 0, bornes = {};
+  if (ok(t.ponteAfr)) bornes.ponte = [t.ponteAfr * 100 - 2, t.ponteAfr * 100 - 5];                 // 2 points = variation normale d'un jour à l'autre
+  if (ok(t.triAfr)) bornes.decl = [t.triAfr * 100, t.triAfr * 125];
+  if (ok(t.ponteAfr) && ok(t.triAfr) && d.fin_glob) { const n = d.fin_glob * t.ponteAfr * (1 - t.triAfr); bornes.oac = [n * 0.98, n * 0.95]; }
+  if (ok(t.poidsOeuf)) bornes.poids = [t.poidsOeuf * 0.98, t.poidsOeuf * 0.95];
+  if (ok(t.alimAfr)) bornes.alim = [t.alimAfr, 5, 10];                                              // écart en %, dans les deux sens
+  if (ok(t.mortSem) && d.fin_glob) bornes.mort7 = [t.mortSem * d.fin_glob, t.mortSem * d.fin_glob * 1.5];
+  if (d.perte && ok(d.perte.th)) bornes.perte = [d.perte.th * 100, d.perte.th * 150];
+  if (d.otv && ok(d.otv.thAfr)) bornes.cumul = [d.otv.thAfr * 0.99, ok(d.otv.th) ? Math.min(d.otv.th, d.otv.thAfr * 0.99) : d.otv.thAfr * 0.95];
+  const orvia70 = getTheoryOtvAtAge(b, 70, 'ORVIA');
+  if (p && ok(p.endTh)) bornes.prev = [p.endTh * 0.99, ok(orvia70) ? Math.min(orvia70, p.endTh * 0.99) : p.endTh * 0.95];
+  const mort7 = selectedSeries(b).slice(-7).reduce((n, x) => n + (x.mort || 0), 0);
+  return { bornes, mort7, perte:d.perte && d.perte.lot != null ? d.perte.lot * 100 : null, lot:b.lot, courbe:j60.map(x => arr(x.tp)), theo:theo('ponteAfr'), theoO:theo('ponteOrvia'), age:d.age, eff:d.fin_glob, mort:d.mort_glob, ponte:d.taux_ponte, sol:d.pct_nids != null ? 100 - d.pct_nids : null, decl:d.decl_pct, oac:d.oac,
     cumul:d.otv ? d.otv.lot : null, afr:d.otv ? d.otv.thAfr : null, prev:p ? p.projectedOtv : null, prevAfr:p ? p.endTh : null,
     eau:d.eau_L_tot, eauMl:d.eau_mLF, alim:d.alim_grsF, poids:d.poidsOAC ? d.poidsOAC.value : null,
     cpt:compteursEau(b).map(analyseCompteur).filter(a => a && a.key === d.actualKey).map(a => ({ nom:a.nom, l:a.l, normal:a.normal ?? null, etat:a.alerte ? a.alerte.level : '' })) };

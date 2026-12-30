@@ -73,8 +73,8 @@ body.ferme .col.g:not(.soir) #c-suivi>h2{display:none}
 .oeuf svg{position:absolute;left:0;top:0;width:100%;height:100%}
 .oeuf .coque{fill:rgba(238,246,251,.07);stroke:rgba(238,246,251,.5);stroke-width:2}
 .oeuf .plein{fill:var(--jaune)}.oeuf .vague{fill:#ffdf8a}
-.oeuf.bas .plein{fill:var(--rouge)}.oeuf.bas .vague{fill:#ffaaa2}
-.oeuf .vise{stroke:#fff;stroke-width:2.5;stroke-dasharray:4 4}
+.oeuf.o .plein{fill:#ff9d45}.oeuf.o .vague{fill:#ffc690}.oeuf.r .plein{fill:var(--rouge)}.oeuf.r .vague{fill:#ffaaa2}
+.oeuf .vise.orv{stroke:#7a5cf0}.oeuf .vise{stroke:#fff;stroke-width:2.5;stroke-dasharray:4 4}
 .oeuf text{font:700 30px "Saira Semi Condensed","Segoe UI",sans-serif;text-anchor:middle;fill:#2b1c00;letter-spacing:-1px}
 .oeuf text.pc{font-size:13px;font-weight:600;letter-spacing:0}
 .oeuf text.clair{fill:#fff}
@@ -83,7 +83,7 @@ body.ferme .col.g:not(.soir) #c-suivi>h2{display:none}
 @media (prefers-reduced-motion:reduce){.oeuf .houle{animation:none}}
 .courbe{display:flex;flex-direction:column;min-width:0}
 .leg{display:flex;justify-content:space-between;gap:.6em;font-size:.9em;color:var(--doux);white-space:nowrap}
-.leg i{font-style:normal}.leg i::before{content:"";display:inline-block;width:1.3em;border-top:2px dashed #fff;opacity:.75;vertical-align:middle;margin-right:.4em}
+.leg i{font-style:normal}.leg i+i{margin-left:.9em}.leg i.orv{color:var(--violet)}.leg i.orv::before{border-color:var(--violet);opacity:1}.leg i::before{content:"";display:inline-block;width:1.3em;border-top:2px dashed #fff;opacity:.75;vertical-align:middle;margin-right:.4em}
 .trace{position:relative;flex:1;min-height:4em;margin:.35em .4em .35em 2.7em}
 .trace svg{position:absolute;left:0;top:0;width:100%;height:100%;overflow:visible}
 .trace path{vector-effect:non-scaling-stroke}
@@ -102,8 +102,8 @@ body.ferme .col.g:not(.soir) #c-suivi>h2{display:none}
 .jau u{position:absolute;left:0;top:0;bottom:0;border-radius:.3em;background:var(--eau)}
 .jau s{position:absolute;top:-.22em;bottom:-.22em;width:2px;background:#fff}
 .cpt.orange u{background:var(--orange)}.cpt.orange b{color:var(--orange)}.cpt.red u{background:var(--rouge)}.cpt.red b{color:var(--rouge)}
-.pied{display:flex;justify-content:space-between;gap:.4em 1.2em;flex-wrap:wrap;border-top:1px solid var(--trait);padding-top:.4em}
-.pied .m{display:flex;align-items:baseline;gap:.4em}.pied .m b{font-size:1.24em}
+.pied{display:flex;justify-content:space-between;gap:.3em .8em;font-size:.93em;flex-wrap:wrap;border-top:1px solid var(--trait);padding-top:.4em}
+.pied .m{display:flex;align-items:baseline;gap:.35em;white-space:nowrap}.pied .m b{font-size:1.24em}
 /* ferme à un seul bâtiment de ponte : l'œuf prend la place */
 .bande.seule .milieu{grid-template-columns:12em minmax(0,1fr) minmax(0,13.5em)}.bande.seule .trace{max-height:13em}.bande.seule .courbe{justify-content:center}.bande.seule .milieu{align-items:center}.bande.seule .courbe,.bande.seule .oeuf{height:100%}
 .soir .bande{min-height:0}.soir .bande .pied,.soir .bande .leg,.soir .males .cles .m:nth-child(n+4){display:none}.soir .bande{padding:.35em 1em .3em}.soir #suivi{gap:.45em}.soir .bande header b{font-size:1.35em}.soir .bande .milieu{min-height:5em;padding:.1em 0}.soir .trace{min-height:2.4em}.soir .cpt{font-size:.86em}.soir .eaux{gap:.05em}.soir .m b{font-size:1.15em}.soir .males .tube{min-height:3.4em}
@@ -423,21 +423,22 @@ const val = (n, d=0, u='') => n === null || n === undefined ? '–' : fr(n,d) + 
 const mesure = (t, v, cl='', sous='') => `<div class="m"><small>${t}</small><b class="${cl}">${v}</b>${sous ? ` <i>${sous}</i>` : ''}</div>`;
 const signe = n => (n >= 0 ? '+' : '−') + fr(Math.abs(n));
 // Œuf rempli au taux de ponte ; trait blanc pointillé = ponte théorique AFR à cet âge
-function oeuf(id, p, vise){
+function oeuf(id, p, vise, viseO, etat){
   const y = q => 126 - 122 * Math.max(0, Math.min(100, q)) / 100, n = y(p || 0);
   const onde = h => `M0 ${n} q25 ${-h} 50 0 t50 0 t50 0 t50 0 V140 H0Z`;
-  return `<div class="oeuf ${p !== null && p !== undefined && p < 80 ? 'bas' : ''}"><svg viewBox="4 2 92 126" role="img" aria-label="Ponte ${val(p,1)} %"><clipPath id="o${id}"><path d="M50 4C74 4 94 46 94 80 94 108 74 126 50 126 26 126 6 108 6 80 6 46 26 4 50 4Z"/></clipPath>
+  return `<div class="oeuf ${etat || ''}"><svg viewBox="4 2 92 126" role="img" aria-label="Ponte ${val(p,1)} %"><clipPath id="o${id}"><path d="M50 4C74 4 94 46 94 80 94 108 74 126 50 126 26 126 6 108 6 80 6 46 26 4 50 4Z"/></clipPath>
     <path class="coque" d="M50 4C74 4 94 46 94 80 94 108 74 126 50 126 26 126 6 108 6 80 6 46 26 4 50 4Z"/>
-    <g clip-path="url(#o${id})">${p === null || p === undefined ? '' : `<g class="houle" style="animation-delay:-3s"><path class="vague" d="${onde(7)}"/></g><g class="houle"><path class="plein" d="${onde(-5)}" transform="translate(0 3)"/></g>`}${vise ? `<path class="vise" d="M0 ${y(vise)}H100"/>` : ''}</g>
+    <g clip-path="url(#o${id})">${p === null || p === undefined ? '' : `<g class="houle" style="animation-delay:-3s"><path class="vague" d="${onde(7)}"/></g><g class="houle"><path class="plein" d="${onde(-5)}" transform="translate(0 3)"/></g>`}${viseO ? `<path class="vise orv" d="M0 ${y(viseO)}H100"/>` : ''}${vise ? `<path class="vise" d="M0 ${y(vise)}H100"/>` : ''}</g>
     <text x="50" y="86" class="${(p || 0) < 48 ? 'clair' : ''}">${val(p,1)}</text><text x="50" y="102" class="pc ${(p || 0) < 35 ? 'clair' : ''}">% de ponte</text></svg></div>`;
 }
 function courbe(x){
-  const c = x.courbe || [], t = x.theo || [], tous = c.concat(t).filter(n => n !== null);
+  const c = x.courbe || [], t = x.theo || [], o = x.theoO || [], reel = c.filter(n => n !== null), tous = c.concat(t, o).filter(n => n !== null);
   if (c.filter(n => n !== null).length < 2) return '<div class="trace"></div>';
-  const bas = Math.floor(Math.min(...tous) - 1), haut = Math.ceil(Math.max(...tous) + 1), X = i => i / (c.length - 1) * 100, Y = n => (haut - n) / (haut - bas) * 100;
-  const ligne = l => { let d = '', m = true; l.forEach((n,i) => { if (n === null) return; d += (m ? 'M' : 'L') + X(i).toFixed(2) + ' ' + Y(n).toFixed(2); m = false; }); return d; };
+  // en entrée de ponte les théories partent de très bas : on ne laisse pas l'échelle écraser la courbe réelle
+  const bas = Math.floor(Math.max(Math.min(...tous), Math.min(...reel) - 10) - 1), haut = Math.ceil(Math.max(...tous) + 1), X = i => i / (c.length - 1) * 100, Y = n => (haut - n) / (haut - bas) * 100;
+  const ligne = l => { let d = '', m = true; l.forEach((n,i) => { if (n === null || n < bas) return; d += (m ? 'M' : 'L') + X(i).toFixed(2) + ' ' + Y(n).toFixed(2); m = false; }); return d; };
   const der = c.length - 1 - [...c].reverse().findIndex(n => n !== null), prem = c.findIndex(n => n !== null);
-  return `<div class="trace"><svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><path d="${ligne(c)}L${X(der)} 100L${X(prem)} 100Z" fill="rgba(255,200,61,.16)"/><path d="${ligne(t)}" fill="none" stroke="#fff" stroke-opacity=".75" stroke-width="2" stroke-dasharray="5 5"/><path d="${ligne(c)}" fill="none" stroke="#ffc83d" stroke-width="3" stroke-linejoin="round"/></svg>
+  return `<div class="trace"><svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><path d="${ligne(c)}L${X(der)} 100L${X(prem)} 100Z" fill="rgba(255,200,61,.16)"/><path d="${ligne(t)}" fill="none" stroke="#fff" stroke-opacity=".75" stroke-width="2" stroke-dasharray="5 5"/><path d="${ligne(o)}" fill="none" stroke="#b9a5ff" stroke-width="2.5" stroke-dasharray="5 5"/><path d="${ligne(c)}" fill="none" stroke="#ffc83d" stroke-width="3" stroke-linejoin="round"/></svg>
     <em style="top:0">${haut} %</em><em style="bottom:0">${bas} %</em><span class="point" style="left:${X(der)}%;top:${Y(c[der])}%"></span></div>`;
 }
 function compteurs(l){
@@ -451,13 +452,13 @@ function afficheSuivi(){
   const auj = cle(decale(0)), l = bandes.bats.filter(b => b.resume && (!FERME || b.bat.startsWith(FERME))).sort((a,b) => a.bat.localeCompare(b.bat));
   const age = b => `<span>${val(b.resume.age)} semaines${b.date < auj ? `, chiffres du ${jourMois(b.date)}` : ''}</span>`;
   const seule = l.filter(b => !b.resume.male).length === 1;
-  const f = l.filter(b => !b.resume.male).map((b, i) => { const x = b.resume, vise = x.theo && x.theo.length ? x.theo[x.theo.length - 1] : null;
+  const f = l.filter(b => !b.resume.male).map((b, i) => { const x = b.resume, q = x.bornes || {}, der = l => l && l.length ? l[l.length - 1] : null;
     return `<article class="bande ${seule ? 'seule' : ''}"><header><b>${esc(b.bat)}</b>${age(b)}<span class="sante ${b.score >= 85 ? 'v' : b.score >= 70 ? 'o' : 'r'}">Santé ${esc(b.score)}/100</span></header>
-      <div class="milieu">${oeuf(i, x.ponte, vise)}
-        <div class="courbe"><div class="leg"><span>Ponte sur 60 jours</span><i>théorie AFR</i></div>${courbe(x)}
-          <div class="cles">${mesure('OAC du jour', val(x.oac))}${mesure('Cumul par ♀', val(x.cumul,1), '', x.afr != null && x.cumul != null ? signe(x.cumul - x.afr) : '')}${mesure('Prévu à 70 sem', val(x.prev,0), '', x.prevAfr ? 'théo. ' + val(x.prevAfr) : '')}</div></div>
+      <div class="milieu">${oeuf(i, x.ponte, der(x.theo), der(x.theoO), coulAfr(x.ponte, q.ponte, true, 85, 80))}
+        <div class="courbe"><div class="leg"><span>Ponte sur 60 jours</span><span><i>théorie AFR</i><i class="orv">ORVIA</i></span></div>${courbe(x)}
+          <div class="cles">${mesure('OAC du jour', val(x.oac), coulAfr(x.oac, q.oac, true))}${mesure('Cumul par ♀', val(x.cumul,1), coulAfr(x.cumul, q.cumul, true), x.afr != null && x.cumul != null ? 'AFR ' + signe(x.cumul - x.afr) : '')}${mesure('Prévu à 70 sem', val(x.prev,0), coulAfr(x.prev, q.prev, true), x.prevAfr ? 'AFR ' + val(x.prevAfr) : '')}</div></div>
         <div class="eaux ${(x.cpt || []).length < 4 ? 'deux' : ''}"><div class="tot">${mesure('Eau du jour', val(x.eau,0,' L'), '', val(x.eauMl,0,' ml/♀'))}</div>${compteurs(x.cpt)}</div></div>
-      <div class="pied">${mesure('Au sol', val(x.sol,1,' %'), coul(x.sol ?? null,12,16))}${mesure('Déclassés', val(x.decl,1,' %'), coul(x.decl ?? null,3,4))}${mesure('Morts', val(x.mort))}${mesure('Effectif', val(x.eff))}${mesure('Aliment', val(x.alim,0,' g/♀'))}${mesure('Poids œuf', val(x.poids,1,' g'))}</div></article>`; }).join('');
+      <div class="pied">${mesure('Au sol', val(x.sol,1,' %'), coulSol(x.sol))}${mesure('Déclassés', val(x.decl,1,' %'), coulAfr(x.decl, q.decl, false, 3, 4))}${mesure('Morts', val(x.mort), coulAfr(x.mort7, q.mort7), x.mort7 === undefined ? '' : `${val(x.mort7)} en 7 j`)}${mesure('Effectif', val(x.eff), coulAfr(x.perte, q.perte), x.perte == null ? '' : '−' + val(x.perte,1,' %'))}${mesure('Aliment', val(x.alim,0,' g'), q.alim && x.alim ? coul(Math.abs(x.alim / q.alim[0] - 1) * 100, q.alim[1], q.alim[2]) : '')}${mesure('Poids œuf', val(x.poids,1,' g'), coulAfr(x.poids, q.poids, true))}</div></article>`; }).join('');
   const m = l.filter(b => b.resume.male).map(b => { const x = b.resume, d = x.testes ? x.ok / x.testes * 100 : null;
     return `<article class="bande"><div class="tube" role="img" aria-label="Donneurs ${val(d)} %"><u style="height:${d || 0}%"></u></div><header><b>${esc(b.bat)} ♂</b>${age(b)}</header>
       <div class="cles">${mesure('Donneurs', val(d,0,' %'), '', x.testes ? `${x.ok}/${x.testes}` : '')}${mesure('Tubes', val(x.tubes,1), '', x.donDate ? 'le ' + jourMois(x.donDate) : '')}${mesure('Effectif', val(x.eff))}${mesure('Eau', val(x.eau,0,' L'), 'eau', '')}${mesure('Par animal', val(x.eauMl,0,' ml'))}${mesure('Temp.', x.tMin == null ? '–' : `${fr(x.tMin)}–${fr(x.tMax)} °C`)}</div></article>`; }).join('');
@@ -472,13 +473,18 @@ function lanceMoteur(actif){
 }
 addEventListener('message', e => {
   if (!moteur || e.source !== moteur.contentWindow || !e.data || e.data.source !== 'suivibandes') return;
-  bandes = e.data; afficheBandes(); afficheSuivi();
+  bandes = e.data; afficheBandes(); afficheSuivi(); afficheResultats();
 });
 
 // ── Résultats des fermes ─────────────────────────────────
 const FEMELLES = ['NT1','NV1','NV2','SG1','SG2'];
 let suivi = undefined, semence = {};
-const coul = (n, bon, moyen, haut) => n === null ? '' : haut ? (n > bon ? 'v' : n >= moyen ? 'o' : 'r') : (n < bon ? 'v' : n <= moyen ? 'o' : 'r');
+const coul = (n, bon, moyen, haut) => n === null ? '' : haut ? (n >= bon ? 'v' : n >= moyen ? 'o' : 'r') : (n <= bon ? 'v' : n <= moyen ? 'o' : 'r');
+// Ponte au sol : vert jusqu'à 7,5 %, orange jusqu'à 14,9 %, rouge à partir de 15 %
+const coulSol = n => n === null || n === undefined ? '' : coul(Math.round(n * 10) / 10, 7.5, 14.9);
+// Autres critères : limites calculées par SuiviBandes d'après la théorie AFR à l'âge du lot ; sans elles, limites fixes ou pas de couleur
+const coulAfr = (n, b, haut, bon, moyen) => n === null || n === undefined ? '' : b ? coul(n, b[0], b[1], haut) : bon === undefined ? '' : coul(n, bon, moyen, haut);
+const bornesDe = f => { const b = bandes && !bandes.erreur && bandes.bats.find(x => x.bat === f); return b && b.resume && b.resume.bornes || {}; };
 function afficheResultats(){
   if (suivi === undefined) { $('resultats').innerHTML = '<div class="vide">Chargement…</div>'; return; }
   const dates = Object.keys(suivi || {}).filter(k => /^\d{4}-\d\d-\d\d$/.test(k)).sort().reverse(), auj = cle(decale(0));
@@ -487,15 +493,15 @@ function afficheResultats(){
   FEMELLES.forEach(f => {
     const k = dates.find(d => suivi[d] && suivi[d][f] && num(suivi[d][f].ponte) !== null);
     if (!k) { h += `<tr><td>${f}</td><td colspan="4"><small>Pas de donnée récente</small></td></tr>`; return; }
-    const d = suivi[k][f], m = num(d.mortalite);
+    const d = suivi[k][f], m = num(d.mortalite), q = bornesDe(f);
     h += `<tr><td>${f}${k < auj ? ` <small>du ${jourMois(k)}</small>` : ''}</td>`
-      + pct(d.ponte, n => coul(n,85,80,true)) + pct(d.sol, n => coul(n,12,16)) + pct(d.declasse, n => coul(n,3,4))
+      + pct(d.ponte, n => coulAfr(n,q.ponte,true,85,80)) + pct(d.sol, coulSol) + pct(d.declasse, n => coulAfr(n,q.decl,false,3,4))
       + `<td>${m === null ? '–' : fr(m,0)}</td></tr>`;
   });
   h += '</table><div class="oeufs">' + FEMELLES.map((f, i) => {
-    const k = dates.find(d => suivi[d] && suivi[d][f] && num(suivi[d][f].ponte) !== null), d = k ? suivi[k][f] : {}, n = c => num(d[c]);
-    return `<div class="of"><b>${f}</b><small>${!k ? 'Pas de donnée récente' : k < auj ? 'du ' + jourMois(k) : "aujourd'hui"}</small>${oeuf('r' + i, n('ponte'), null)}`
-      + mesure('Au sol', val(n('sol'),1,' %'), coul(n('sol'),12,16)) + mesure('Déclassés', val(n('declasse'),1,' %'), coul(n('declasse'),3,4)) + mesure('Morts', val(n('mortalite'))) + '</div>';
+    const k = dates.find(d => suivi[d] && suivi[d][f] && num(suivi[d][f].ponte) !== null), d = k ? suivi[k][f] : {}, n = c => num(d[c]), q = bornesDe(f);
+    return `<div class="of"><b>${f}</b><small>${!k ? 'Pas de donnée récente' : k < auj ? 'du ' + jourMois(k) : "aujourd'hui"}</small>${oeuf('r' + i, n('ponte'), null, null, coulAfr(n('ponte'),q.ponte,true,85,80))}`
+      + mesure('Au sol', val(n('sol'),1,' %'), coulSol(n('sol'))) + mesure('Déclassés', val(n('declasse'),1,' %'), coulAfr(n('declasse'),q.decl,false,3,4)) + mesure('Morts', val(n('mortalite'))) + '</div>';
   }).join('') + '</div><div class="sem">';
   [['nt','Semence NT'],['sg','Semence SG']].forEach(([k,t]) => {
     const s = semence[k];
