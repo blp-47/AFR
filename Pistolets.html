@@ -994,6 +994,8 @@ function graphe(id, labels, datasets, legende) {
 // Trois lieux : le BUREAU (réserve : tubes, paillettes, Diluant, Canadyl), NT (tubes, Diluant) et SG (tubes, Canadyl, paillettes).
 // Le stock d'une ferme est déduit chaque jour des saisies de son app Semence : nombre de tubes par allée (tubes/… ou tubesSG/…)
 // et détail de la saisie par dessin (tubesDetail/… ou tubesDetailSG/… : tubes pleins, tube de fin de rangée, ml de diluant par tube).
+// Paillettes de SG : somme par jour de la colonne T de l'onglet IA (SG1 et SG2), envoyée par le PC de la ferme (programme AFR_Bandes)
+// dans paillettesSG/<date>/<bâtiment>.
 // Le bureau n'a pas de consommation : il ne bouge que par inventaire, livraison ou transfert vers une ferme.
 // pistolets_stock/<lieu>/<article>/inv = { date, qte, apres, t } : dernier inventaire (qte en unités ou en ml)
 // pistolets_stock/<lieu>/<article>/mvt/<clé> = { type: 'liv' | 'tr', qte (signée), lieu (autre lieu d'un transfert), date, t }
@@ -1008,9 +1010,12 @@ const STOCK_ARTS = {
 const STOCK_LIEUX = [
   { id: 'BUREAU', nom: 'Bureau', sous: 'réserve', arts: ['tubes', 'paillettes', 'diluant', 'canadyl'] },
   { id: 'NT', nom: 'NT', sous: 'Semence 33', arts: ['tubes', 'diluant'], app: 'Semence 33', tubes: 'tubes', detail: 'tubesDetail', dil: 'diluant', ancien: 'G33' },
-  { id: 'SG', nom: 'SG', sous: 'Semence 40', arts: ['tubes', 'canadyl', 'paillettes'], app: 'Semence 40', tubes: 'tubesSG', detail: 'tubesDetailSG', dil: 'canadyl', ancien: 'SG' }
+  { id: 'SG', nom: 'SG', sous: 'Semence 40', arts: ['tubes', 'canadyl', 'paillettes'], app: 'Semence 40', tubes: 'tubesSG', detail: 'tubesDetailSG', dil: 'canadyl', pail: 'paillettesSG', ancien: 'SG' }
 ];
 const lieuDe = id => STOCK_LIEUX.find(l => l.id === id);
+// article déduit automatiquement dans cette ferme, et mot employé pour ses jours de consommation
+const estSuivi = (lieu, art) => !!lieu.tubes && (art === 'tubes' || art === lieu.dil || (art === 'paillettes' && !!lieu.pail));
+const motJour = art => art === 'paillettes' ? "d'insémination" : 'de récolte';
 const STOCK_FENETRE = 45;      // jours de saisies lus au minimum (moyenne et tableau)
 const STOCK_MOY = 14;          // moyenne par jour : sur les 14 derniers jours de récolte
 const STOCK_ALERTE = 7;        // orange quand il reste moins de 7 jours de récolte
@@ -1055,10 +1060,11 @@ function suivreSemence() {
     o.debut = d;
     abonner('st_t_' + lieu.id, db.ref(lieu.tubes).orderByKey().startAt(d), v => { o.tubes = v || {}; if (estStock()) rendreStock(); });
     abonner('st_d_' + lieu.id, db.ref(lieu.detail).orderByKey().startAt(d), v => { o.detail = v || {}; if (estStock()) rendreStock(); });
+    if (lieu.pail) abonner('st_p_' + lieu.id, db.ref(lieu.pail).orderByKey().startAt(d), v => { o.pail = v || {}; if (estStock()) rendreStock(); });
   });
 }
 function arreterSemence() {
-  STOCK_LIEUX.filter(l => l.tubes).forEach(lieu => { desabonner('st_t_' + lieu.id); desabonner('st_d_' + lieu.id); if (semence[lieu.id]) semence[lieu.id].debut = ''; });
+  STOCK_LIEUX.filter(l => l.tubes).forEach(lieu => { desabonner('st_t_' + lieu.id); desabonner('st_d_' + lieu.id); if (lieu.pail) desabonner('st_p_' + lieu.id); if (semence[lieu.id]) semence[lieu.id].debut = ''; });
 }
 // Tubes et diluant consommés un jour donné.
 // Saisie par dessin : tubes entamés dans l'allée = tubes pleins + tube de fin de rangée ; chacun a reçu sa dose de diluant
@@ -1090,6 +1096,11 @@ function consoLieu(lieu) {
     const c = consoJour(o.tubes[k], (o.detail || {})[k], def);
     if (c.tubes || c.dil) jours[k] = { tubes: c.tubes, [lieu.dil]: c.dil };
   });
+  Object.keys(o.pail || {}).forEach(k => {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(k) || k > cleAujourdhui) return;
+    const n = Object.values(o.pail[k] || {}).reduce((s, v) => s + (Number(v) > 0 ? Number(v) : 0), 0);
+    if (n) (jours[k] = jours[k] || { tubes: 0, [lieu.dil]: 0 }).paillettes = r2(n);
+  });
   return jours;
 }
 function etatArticle(lieu, art, jours) {
@@ -1113,8 +1124,8 @@ function articleHtml(lieu, art, jours, reserve, debit) {
   const A = STOCK_ARTS[art], e = etatArticle(lieu, art, jours), ferme = !!lieu.tubes;
   const titre = `${A.ico} ${esc(A.nom)}${A.sous ? ` <small>${esc(A.sous)}</small>` : ''}`;
   const unite = A.vol ? '' : art;
-  const suit = art === 'tubes' || art === lieu.dil;          // article déduit automatiquement dans cette ferme
-  const moyTxt = e.moy > 0 ? `${A.vol ? volTxt(e.moy) : nf.format(Math.round(e.moy)) + ' ' + art} par jour de récolte` : 'pas encore de récolte saisie';
+  const suit = estSuivi(lieu, art), mot = motJour(art);
+  const moyTxt = e.moy > 0 ? `${A.vol ? volTxt(e.moy) : nf.format(Math.round(e.moy)) + ' ' + art} par jour ${mot}` : art === 'paillettes' ? 'pas encore d\'insémination reçue' : 'pas encore de récolte saisie';
   const total = A.vol && e.inv ? `Total = <b>${volTxt(e.reste)}</b>, soit ` : '';
   const jB = !ferme && debit > 0 && e.inv ? e.reste / debit : null;       // bureau : jours de récolte au rythme des fermes
   const d = `data-lieu="${lieu.id}" data-art="${art}"`;
@@ -1124,14 +1135,14 @@ function articleHtml(lieu, art, jours, reserve, debit) {
       ${ferme && suit ? `<div class="lignes"><div class="mut">Consommation : ${moyTxt}</div></div>` : ''}
       <div class="act"><button class="btn plein" data-act="inv" ${d}>📦 Saisir le stock</button></div></div>`;
   const j = e.joursRestants;
-  const jours2 = x => x < 1 ? "moins d'un jour de récolte" : `environ <b>${n0(Math.floor(x))} jour${Math.floor(x) > 1 ? 's' : ''} de récolte</b>`;
+  const jours2 = x => x < 1 ? `moins d'un jour ${mot}` : `environ <b>${n0(Math.floor(x))} jour${Math.floor(x) > 1 ? 's' : ''} ${mot}</b>`;
   const pc = e.depart > 0 ? Math.max(0, Math.min(100, e.reste / e.depart * 100)) : 0;
   const dispo = reserve && reserve.inv ? ` Au bureau : <b>${artTxt(art, reserve.reste)}</b>.` : '';
   const autonomie = e.reste <= 0 ? `<b style="color:var(--err)">Stock épuisé ou à recompter.</b>${ferme ? dispo : ''}`
     : !ferme ? (jB !== null ? (total ? total : 'Réserve : ') + `${jours2(jB)} au rythme des fermes` + ' (' + (A.vol ? volTxt(debit) : nf.format(Math.round(debit)) + ' ' + art) + ' par jour).'
         : (total ? `Total = <b>${volTxt(e.reste)}</b>. ` : '') + 'Réserve : ne baisse que par transfert vers une ferme.')
     : !suit ? 'Pas de déduction automatique pour cet article.'
-    : j === null ? (total ? `Total = <b>${volTxt(e.reste)}</b>. ` : '') + 'Autonomie inconnue (pas encore de récolte saisie)'
+    : j === null ? (total ? `Total = <b>${volTxt(e.reste)}</b>. ` : '') + `Autonomie inconnue (${moyTxt})`
     : (total ? total : 'Reste ') + `${jours2(j)} · ${moyTxt}${j < 1 || e.niveau === 'warn' ? '.' + dispo : ''}`;
   const mvtHtml = e.mvt.map(m => {
     const autre = lieuDe(m.lieu), q = `<b>${artTxt(art, Math.abs(m.qte))}</b>`, quand = m.date ? ' le ' + jourNum(m.date) : '';
@@ -1144,7 +1155,7 @@ function articleHtml(lieu, art, jours, reserve, debit) {
     <div class="st-jauge"><i style="width:${pc.toFixed(1)}%"></i></div>
     <div class="lignes">
       <div>${autonomie}</div>
-      <div class="mut">Inventaire : <b>${artTxt(art, e.inv.qte)}</b> le ${jourNum(e.inv.date)}${ferme && suit ? ` (${e.inv.apres ? 'après' : 'avant'} la récolte)` : ''}</div>
+      <div class="mut">Inventaire : <b>${artTxt(art, e.inv.qte)}</b> le ${jourNum(e.inv.date)}${ferme && suit ? ` (${e.inv.apres ? 'après' : 'avant'} ${art === 'paillettes' ? "l'insémination" : 'la récolte'})` : ''}</div>
       ${mvtHtml}
       ${ferme && suit ? `<div class="mut">− Consommé depuis : <b>${artTxt(art, e.conso)}</b></div>` : ''}
     </div>
@@ -1178,18 +1189,18 @@ function rendreStock() {
     const dilNom = ferme ? STOCK_ARTS[lieu.dil].nom : '';
     return `<div class="bloc">
       <div class="entete-bloc"><h3>${esc(lieu.nom)} <span class="mut" style="font-weight:500">· ${esc(lieu.sous)}</span></h3>
-        ${ferme ? `<span class="mut" style="font-size:13px">Aujourd'hui : ${auj ? `<b>${n0(auj.tubes)}</b> tube${auj.tubes > 1 ? 's' : ''} · <b>${volTxt(auj[lieu.dil])}</b> de ${esc(dilNom.toLowerCase())}` : 'rien de saisi pour l\'instant'}</span>` : ''}</div>
+        ${ferme ? `<span class="mut" style="font-size:13px">Aujourd'hui : ${auj ? `<b>${n0(auj.tubes)}</b> tube${auj.tubes > 1 ? 's' : ''} · <b>${volTxt(auj[lieu.dil])}</b> de ${esc(dilNom.toLowerCase())}${auj.paillettes ? ` · <b>${n0(auj.paillettes)}</b> paillettes` : ''}` : 'rien de saisi pour l\'instant'}</span>` : ''}</div>
       <div class="st-arts">${lieu.arts.map(a => articleHtml(lieu, a, jours, ferme ? etats.BUREAU[a] : null, debits[a] || 0)).join('')}</div>
       ${ferme ? `<details class="st-det" data-lieu="${lieu.id}"${stockOuverts.has(lieu.id) ? ' open' : ''}><summary>Consommation jour par jour</summary>
         <div class="table-l"><table>
-          <thead><tr><th>Date</th><th>Tubes</th><th>${esc(dilNom)}</th><th>ml par tube</th></tr></thead>
+          <thead><tr><th>Date</th><th>Tubes</th><th>${esc(dilNom)}</th><th>ml par tube</th>${lieu.pail ? '<th>Paillettes</th>' : ''}</tr></thead>
           <tbody>${lignes.length ? lignes.map(k => `<tr><td>${jourCourt(k)}</td><td><b>${n0(jours[k].tubes)}</b></td><td>${volTxt(jours[k][lieu.dil])}</td>
-            <td>${jours[k].tubes ? (jours[k][lieu.dil] / jours[k].tubes).toLocaleString('fr-FR', { maximumFractionDigits: 1 }) : '—'}</td></tr>`).join('')
-            : `<tr><td colspan="4" class="vide">Aucun tube saisi dans ${esc(lieu.app)} sur la période.</td></tr>`}</tbody>
+            <td>${jours[k].tubes ? (jours[k][lieu.dil] / jours[k].tubes).toLocaleString('fr-FR', { maximumFractionDigits: 1 }) : '—'}</td>${lieu.pail ? `<td>${jours[k].paillettes ? `<b>${jours[k].paillettes.toLocaleString('fr-FR')}</b>` : '—'}</td>` : ''}</tr>`).join('')
+            : `<tr><td colspan="${lieu.pail ? 5 : 4}" class="vide">Aucun tube saisi dans ${esc(lieu.app)} sur la période.</td></tr>`}</tbody>
         </table></div>
         <p class="mut" style="font-size:12px;margin:8px 0 0">Un tube compté = un tube entamé (tubes pleins + tube de fin de rangée), avec sa dose de ${esc(dilNom.toLowerCase())}.
           Pour une saisie sans détail du diluant, l'appli compte <b>${dilDefaut(lieu).toLocaleString('fr-FR')} ml</b> par tube.
-          <button class="btn" data-act="def" data-lieu="${lieu.id}" style="padding:2px 8px;font-size:12px">Modifier</button></p>
+          <button class="btn" data-act="def" data-lieu="${lieu.id}" style="padding:2px 8px;font-size:12px">Modifier</button>${lieu.pail ? '<br>Paillettes : total de la colonne T de l\'onglet IA des fichiers SG1 et SG2, envoyé à chaque enregistrement Excel.' : ''}</p>
       </details>` : ''}
     </div>`;
   }).join('');
@@ -1238,7 +1249,9 @@ $('sSites').addEventListener('click', e => {
   $('sDateBloc').hidden = act === 'def';
   $('sDate').required = act !== 'def';
   $('sDate').value = cleAujourdhui; $('sDate').max = cleAujourdhui;
-  $('sMomentBloc').hidden = !(act === 'inv' && ferme && (art === 'tubes' || art === lieu.dil));
+  $('sMomentBloc').hidden = !(act === 'inv' && estSuivi(lieu, art));
+  $('sMoment').options[0].textContent = `après ${art === 'paillettes' ? "l'insémination" : 'la récolte'} de ce jour-là`;
+  $('sMoment').options[1].textContent = `avant ${art === 'paillettes' ? "l'insémination" : 'la récolte'} de ce jour-là`;
   $('sMoment').value = '1';
   if ($('sDlg').showModal) $('sDlg').showModal(); else $('sDlg').setAttribute('open', '');
   $('sQte').focus();
