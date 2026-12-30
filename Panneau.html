@@ -26,10 +26,11 @@ body.nuit{
 #c-controles{--c:linear-gradient(100deg,#4338ca,#6d28d9);--l:#6d28d9;--t:#f1efff}
 #c-resultats{--c:linear-gradient(100deg,#0f766e,#0b6b83);--l:#0f766e;--t:#e6f7f5}
 #c-bandes{--c:linear-gradient(100deg,#1d4ed8,#0369a1);--l:#1d4ed8;--t:#e8f1fd}
+#c-suivi{--c:linear-gradient(100deg,#0f766e,#0b6b83);--l:#0f766e;--t:#e6f7f5}
 #c-notes{--c:linear-gradient(100deg,#b45309,#c2410c);--l:#c2410c;--t:#fff6e0}
 #c-planning{--c:linear-gradient(100deg,#be185d,#9d174d);--l:#be185d;--t:#fdeef5}
 .nuit #c-controles{--c:#2c2566;--t:#110f24}.nuit #c-resultats{--c:#0c4742;--t:#081a1b}
-.nuit #c-bandes{--c:#12306b;--t:#0a1424}.nuit #c-notes{--c:#66320a;--t:#1c1309}.nuit #c-planning{--c:#631036;--t:#1d0a13}
+.nuit #c-bandes{--c:#12306b;--t:#0a1424}.nuit #c-suivi{--c:#0c4742;--t:#081a1b}.nuit #c-notes{--c:#66320a;--t:#1c1309}.nuit #c-planning{--c:#631036;--t:#1d0a13}
 *{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
 [hidden]{display:none!important}
 html,body{height:100%}
@@ -90,6 +91,19 @@ td small{font-weight:500;color:var(--doux);font-size:.72em}
 .sem>div{flex:1;background:var(--carte);border-radius:.6em;padding:.4em .65em;font-size:.9em}
 .sem b{font-size:1.2em}
 
+.tuiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,16.5em),1fr));gap:.55em}
+.tuile{background:var(--carte);border-radius:.75em;border-top:.28em solid var(--vert);padding:.45em .7em .55em}
+.tuile.orange{border-color:var(--orange)}.tuile.red{border-color:var(--rouge)}
+.tuile>header{display:flex;align-items:baseline;gap:.5em;margin-bottom:.3em}
+.tuile>header b{font-size:1.25em}.tuile>header small{color:var(--doux);font-size:.8em}.tuile>header span{margin-left:auto;font-weight:700;font-size:.9em}
+.mes{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.35em .5em}
+.mes div{min-width:0}.mes small{display:block;color:var(--doux);font-size:.72em;line-height:1.2}
+.mes b{font-size:1.08em;font-variant-numeric:tabular-nums;white-space:nowrap}.mes i{font-style:normal;white-space:nowrap;color:var(--doux);font-size:.74em}
+.cpt{margin-top:.4em;padding-top:.35em;border-top:1px solid var(--trait);font-size:.82em;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.1em .8em}
+.cpt span{display:flex;justify-content:space-between;color:var(--doux)}.cpt b{white-space:nowrap;color:var(--texte);font-variant-numeric:tabular-nums}.cpt .orange b{color:var(--orange)}.cpt .red b{color:var(--rouge)}
+body.ferme .col.g{flex:1.75}
+@media(min-width:1500px){body.ferme .col.g:not(.soir) #suivi{font-size:1.24em}body.ferme .col.g:not(.soir) .mes{gap:.6em .5em}}
+.liens a{display:inline-flex;align-items:center;min-height:44px;padding:0 14px;margin:0 8px 8px 0;border-radius:9px;background:var(--fond);border:1px solid #b9c6d6;color:inherit;font-weight:600;text-decoration:none}
 .det{background:var(--carte);border-radius:.6em;border-left:.35em solid var(--orange);padding:.4em .65em;margin-bottom:.4em}
 .det.red{border-color:var(--rouge)}
 .det b{font-size:1.1em}.det small{color:var(--doux);font-size:.8em}
@@ -158,6 +172,7 @@ td small{font-weight:500;color:var(--doux);font-size:.72em}
   <div class="grille">
     <div class="col g">
       <section class="carte" id="c-controles" hidden><h2>🌙 Contrôle du soir <span id="ctrlQuand"></span></h2><div class="corps" id="controles"></div></section>
+      <section class="carte" id="c-suivi" hidden><h2>🦆 Suivi des bandes <span id="suiviDu"></span></h2><div class="corps" id="suivi"><div class="vide">Chargement…</div></div></section>
       <section class="carte" id="c-resultats"><h2>📊 Résultats des fermes</h2><div class="corps" id="resultats"></div></section>
     </div>
     <div class="col d">
@@ -170,7 +185,7 @@ td small{font-weight:500;color:var(--doux);font-size:.72em}
 </div>
 
 <div id="reglages" hidden>
-  <header><b>Réglages du panneau</b><button id="btnVoir">Voir le panneau</button></header>
+  <header><b id="titreReg">Réglages du panneau</b><button id="btnVoir">Voir le panneau</button></header>
   <form class="bloc" id="fNote">
     <h3>📝 Ajouter au pense-bête</h3>
     <textarea id="noteTxt" maxlength="300" aria-label="Texte du pense-bête" placeholder="Ex. : commander les gants"></textarea>
@@ -187,7 +202,12 @@ td small{font-weight:500;color:var(--doux);font-size:.72em}
   <div class="bloc">
     <h3>🧩 Blocs affichés</h3>
     <div id="lstBlocs"></div>
-    <p class="aide">Les changements apparaissent aussitôt sur tous les écrans qui affichent le panneau.</p>
+    <p class="aide">Les changements apparaissent aussitôt sur tous les écrans qui affichent ce panneau.</p>
+  </div>
+  <div class="bloc" id="blocFermes">
+    <h3>🖥️ Autres panneaux</h3>
+    <div class="liens" id="liensFermes"></div>
+    <p class="aide">Chaque ferme a son pense-bête, son planning et ses blocs, séparés du panneau général.</p>
   </div>
 </div>
 <div id="msg" role="status" hidden></div>
@@ -203,11 +223,11 @@ const FIREBASE_CONFIG = {
   storageBucket:"afr-nt2.firebasestorage.app", messagingSenderId:"169851474976",
   appId:"1:169851474976:web:be14c24366b0af024f9845"
 };
-const RACINE = 'panneau_afr';               // seul chemin où cette page écrit
-const NUIT = [22, 6];                       // affichage sombre de 22 h à 6 h
-
-// Panneau.html?ferme=NT (ou NV, SG…) : écran de salle de pause. Pense-bête, planning et réglages masqués, alertes de la ferme seule.
+// Panneau.html = panneau général. Panneau.html?ferme=SG (ou NT, NV, ST, VS) = panneau d'une ferme,
+// avec son propre pense-bête, son planning et ses blocs, réglables par ⚙️ ou Panneau.html?ferme=SG#reglages.
 const FERME = ((new URLSearchParams(location.search).get('ferme') || '').toUpperCase().match(/^(NT|NV|SG|ST|VS)$/) || [])[1] || '';
+const RACINE = 'panneau_afr' + (FERME ? '/fermes/' + FERME : '');   // seul chemin où cette page écrit
+const NUIT = [22, 6];                       // affichage sombre de 22 h à 6 h
 
 // ── Outils ───────────────────────────────────────────────
 const $ = id => document.getElementById(id);
@@ -232,7 +252,8 @@ function ecoute(ref, zone, cb){
 }
 
 // ── Contrôle du soir (Firestore) ─────────────────────────
-const GROUPES = [ {col:'controles_afr33', bats:['NT1','NT2','NV1','NV2']}, {col:'controles', bats:['SG1','SG2','SG3']} ];
+const GROUPES = [ {col:'controles_afr33', bats:['NT1','NT2','NV1','NV2']}, {col:'controles', bats:['SG1','SG2','SG3']} ]
+  .map(g => ({...g, bats:g.bats.filter(b => !FERME || b.startsWith(FERME))})).filter(g => g.bats.length);
 const controles = {};                       // {date:{bat:données}}
 const erreursCtrl = new Set();
 let faitsConnus = null;
@@ -283,7 +304,7 @@ function tableConso(conso){
 function afficheControles(){
   const auj = cle(decale(0)), jour = controles[auj] || {};
   $('ctrlQuand').textContent = '💧 eau et 🌾 aliment depuis 11 h';
-  $('controles').innerHTML = GROUPES.map((g, n) => `<div class="bats b${n ? 3 : 4}">` + g.bats.map(b => {
+  $('controles').innerHTML = GROUPES.map(g => `<div class="bats b${g.bats.length > 3 ? 4 : 3}">` + g.bats.map(b => {
     if (erreursCtrl.has(g.col)) return `<div class="bat att"><b>${b}</b><br><small>⚠ lecture impossible</small></div>`;
     if (!jour[b]) return `<div class="bat att"><b>${b}</b><br><small>Pas encore fait</small></div>`;
     const c = lireControle(jour[b], b);
@@ -333,6 +354,27 @@ function afficheBandes(){
   if (alertesConnues && [...ids].some(i => !alertesConnues.has(i))) { const c = $('c-bandes'); c.classList.remove('neuf'); void c.offsetWidth; c.classList.add('neuf'); }
   alertesConnues = ids;
 }
+// Mêmes chiffres que les cartes de SuiviBandes
+function afficheSuivi(){
+  if (!bandes) return;
+  if (bandes.erreur) { $('suivi').innerHTML = `<div class="vide">⚠ ${esc(bandes.erreur)}</div>`; return; }
+  const auj = cle(decale(0)), l = bandes.bats.filter(b => b.resume && (!FERME || b.bat.startsWith(FERME))).sort((a,b) => (!!a.resume.male - !!b.resume.male) || a.bat.localeCompare(b.bat));
+  const v = (n, d=0, u='') => n === null || n === undefined ? '–' : fr(n,d) + u;
+  const m = (t, val, cl='', sous='') => `<div><small>${t}</small><b class="${cl}">${val}</b>${sous ? ` <i>${sous}</i>` : ''}</div>`;
+  const signe = n => (n >= 0 ? '+' : '−') + fr(Math.abs(n));
+  $('suivi').innerHTML = l.length ? '<div class="tuiles">' + l.map(b => {
+    const x = b.resume, grave = b.alertes.some(a => a.level === 'red') ? 'red' : b.alertes.length ? 'orange' : '';
+    const mes = x.male
+      ? m('Effectif ♂', v(x.eff)) + m('Eau', v(x.eau,0,' L'), '', x.eauMl ? v(x.eauMl) + ' ml' : '') + m('Température', x.tMin == null ? '–' : `${fr(x.tMin)}–${fr(x.tMax)} °C`)
+        + m('Donneurs', x.testes ? v(x.ok/x.testes*100,0,' %') : '–', '', x.testes ? `${x.ok}/${x.testes}` : '') + m('Tubes', v(x.tubes,1), '', x.donDate ? 'le ' + jourMois(x.donDate) : '')
+      : m('Ponte', v(x.ponte,1,' %'), coul(x.ponte ?? null,85,80,true)) + m('Au sol', v(x.sol,1,' %'), coul(x.sol ?? null,12,16)) + m('Déclassés', v(x.decl,1,' %'), coul(x.decl ?? null,3,4))
+        + m('OAC du jour', v(x.oac)) + m('Cumul/♀ (/AFR)', v(x.cumul,1), '', x.afr != null && x.cumul != null ? signe(x.cumul - x.afr) : '') + m('Prévu 70 s. (AFR)', v(x.prev,0), '', x.prevAfr ? v(x.prevAfr) : '')
+        + m('Effectif', v(x.eff)) + m('Mortalité', v(x.mort)) + m('Poids OAC', v(x.poids,1,' g'))
+        + m('Eau', v(x.eau,0,' L')) + m('Eau/♀', v(x.eauMl,0,' ml')) + m('Aliment/♀', v(x.alim,0,' g'));
+    const cpt = !x.male && x.cpt && x.cpt.length > 1 ? `<div class="cpt">${x.cpt.map(c => `<span class="${esc(c.etat)}">🚰 ${esc(c.nom.replace(' parc ', ' P'))} <b>${v(c.l,0,' L')}</b></span>`).join('')}</div>` : '';
+    return `<div class="tuile ${grave}"><header><b>${esc(b.bat)}${x.male ? ' ♂' : ''}</b><small>${v(x.age)} sem${b.date < auj ? ' · du ' + jourMois(b.date) : ''}</small>${b.score != null ? `<span>${esc(b.score)}/100</span>` : ''}</header><div class="mes">${mes}</div>${cpt}</div>`;
+  }).join('') + '</div>' : '<div class="vide">Aucune donnée reçue de cette ferme</div>';
+}
 let moteur = null;
 function lanceMoteur(actif){
   if (!actif) { if (moteur) { moteur.remove(); moteur = null; } return; }
@@ -342,7 +384,7 @@ function lanceMoteur(actif){
 }
 addEventListener('message', e => {
   if (!moteur || e.source !== moteur.contentWindow || !e.data || e.data.source !== 'suivibandes') return;
-  bandes = e.data; afficheBandes();
+  bandes = e.data; afficheBandes(); afficheSuivi();
 });
 
 // ── Résultats des fermes ─────────────────────────────────
@@ -435,34 +477,35 @@ function afficheAstreinte(){
   const k = cle(decale(0)), a = valAstr((astr.p33||{})[k]), b = valAstr((astr.p40||{})[k]);
   const n33 = a && ((astr.n33||{})[a] || {}).name || a;
   const n40 = b && (Object.values(astr.n40||{}).find(p => p && p.id === b) || {}).name || b;
-  $('astreinte').innerHTML = [['33',n33],['40',n40]].map(([d,n]) => `<div><small>Astreinte ${d}</small><b>${esc(n ? n[0].toUpperCase()+n.slice(1) : '–')}</b></div>`).join('');
+  $('astreinte').innerHTML = [['33',n33],['40',n40]].filter(([d]) => !FERME || !['SG','NT','NV'].includes(FERME) || (FERME === 'SG') === (d === '40')).map(([d,n]) => `<div><small>${FERME ? "D'astreinte ce soir" : 'Astreinte ' + d}</small><b>${esc(n ? n[0].toUpperCase()+n.slice(1) : FERME ? 'Non renseigné' : '–')}</b></div>`).join('');
 }
 let signal = null;
 function afficheSignal(){
-  const l = Object.values(signal || {}).filter(s => s && typeof s === 'object' && !/(r[ée]solu|cl[ôo]tur|ferm[ée])/i.test(s.status || ''))
+  const l = Object.values(signal || {}).filter(s => s && typeof s === 'object' && !/(r[ée]solu|cl[ôo]tur|ferm[ée])/i.test(s.status || '') && (!FERME || String(s.farm || '').startsWith(FERME)))
     .sort((a,b) => String(b.time||'').localeCompare(String(a.time||'')));
-  const z = $('sig'); z.hidden = !l.length || (perso.blocs||{}).signalements === false;
+  const z = $('sig'); z.hidden = !l.length || !actif('signalements');
   if (l.length) z.textContent = `🚨 ${l.length} signalement${l.length>1?'s':''} ouvert${l.length>1?'s':''} · ${l.slice(0,2).map(s => `${s.farm||'?'} : ${s.description||s.type||''}`).join('  ·  ')}`;
 }
 
 // ── Blocs et réglages ────────────────────────────────────
-const BLOCS = {controles:'🌙 Contrôle du soir', bandes:'🔎 À surveiller (SuiviBandes)', resultats:'📊 Résultats des fermes', notes:'📝 Pense-bête', planning:'📅 Planning', astreinte:'📞 Astreinte', signalements:'🚨 Signalements'};
+const DEFAUT = FERME ? {controles:false, resultats:false} : {suivi:false};   // blocs masqués tant qu'on ne les coche pas
+const actif = k => { const v = (perso.blocs || {})[k]; return v === undefined ? DEFAUT[k] !== false : v !== false; };
+const BLOCS = {suivi:'🦆 Suivi des bandes (chiffres SuiviBandes)', controles:'🌙 Contrôle du soir', bandes:'🔎 À surveiller (SuiviBandes)', resultats:'📊 Résultats des fermes', notes:'📝 Pense-bête', planning:'📅 Planning', astreinte:'📞 Astreinte', signalements:'🚨 Signalements'};
 function appliqueBlocs(){
-  const b = perso.blocs || {};
-  ['resultats','bandes','notes','planning'].forEach(k => $('c-'+k).hidden = b[k] === false || (!!FERME && (k === 'notes' || k === 'planning')));
-  lanceMoteur(b.bandes !== false);
+  ['suivi','resultats','bandes','notes','planning'].forEach(k => $('c-'+k).hidden = !actif(k));
+  lanceMoteur(actif('bandes') || actif('suivi'));
   // Le contrôle du soir n'apparaît que lorsqu'au moins un bâtiment du jour est validé
   const soir = Object.keys(controles[cle(decale(0))] || {}).length > 0 || erreursCtrl.size > 0;
-  $('c-controles').hidden = b.controles === false || !soir;
+  $('c-controles').hidden = !actif('controles') || !soir;
   document.querySelector('.col.g').classList.toggle('soir', !$('c-controles').hidden);
-  $('astreinte').hidden = b.astreinte === false;
+  $('astreinte').hidden = !actif('astreinte');
   document.querySelectorAll('.col').forEach(c => c.hidden = ![...c.children].some(x => !x.hidden));
   afficheSignal();
 }
 function afficheReglages(){
   $('lstNotes').innerHTML = listeNotes().map(n => `<div class="item"><span class="${n.fait?'fait':''}">${n.important?'❗ ':''}${esc(n.texte)}</span><button type="button" data-sup="notes/${esc(n.id)}" aria-label="Supprimer la note">🗑️</button></div>`).join('');
   $('lstRdv').innerHTML = listeRdv().map(r => `<div class="item"><span class="${r.fait?'fait':''}"><b>${jourMois(r.date)}${r.heure?' '+esc(r.heure):''}</b> ${esc(r.texte)}</span><button type="button" data-sup="rdv/${esc(r.id)}" aria-label="Supprimer du planning">🗑️</button></div>`).join('');
-  $('lstBlocs').innerHTML = Object.entries(BLOCS).map(([k,t]) => `<label class="coche"><input type="checkbox" data-bloc="${k}" ${(perso.blocs||{})[k]===false?'':'checked'}> ${t}</label>`).join('');
+  $('lstBlocs').innerHTML = Object.entries(BLOCS).map(([k,t]) => `<label class="coche"><input type="checkbox" data-bloc="${k}" ${actif(k)?'checked':''}> ${t}</label>`).join('');
 }
 $('fNote').addEventListener('submit', async e => { e.preventDefault(); const t = $('noteTxt').value.trim(); if (!t) return message('Écrivez d\'abord la note', true);
   try { await ecrit(db.ref(RACINE+'/notes').push({texte:t, important:$('noteImp').checked, ts:Date.now()})); $('noteTxt').value=''; $('noteImp').checked=false; message('Note ajoutée'); } catch(_){} });
@@ -471,7 +514,7 @@ $('fRdv').addEventListener('submit', async e => { e.preventDefault(); const t = 
   try { await ecrit(db.ref(RACINE+'/rdv').push({texte:t, date:d, heure:$('rdvHeure').value || ''})); $('rdvTxt').value=''; $('rdvHeure').value=''; message('Ajouté au planning'); } catch(_){} });
 $('reglages').addEventListener('click', e => { const b = e.target.closest('[data-sup]'); if (b && confirm('Supprimer cette ligne ?')) ecrit(db.ref(`${RACINE}/${b.dataset.sup}`).remove()).catch(()=>{}); });
 $('lstBlocs').addEventListener('change', e => { const k = e.target.dataset.bloc; if (k) ecrit(db.ref(`${RACINE}/blocs/${k}`).set(e.target.checked)).catch(()=>afficheReglages()); });
-function vue(){ const r = location.hash === '#reglages' && !FERME; $('btnReg').hidden = !!FERME; $('reglages').hidden = !r; $('panneau').hidden = r; nuit(); scrollTo(0,0); }
+function vue(){ const r = location.hash === '#reglages'; $('reglages').hidden = !r; $('panneau').hidden = r; nuit(); scrollTo(0,0); }
 $('btnReg').onclick = () => location.hash = 'reglages';
 document.querySelectorAll('.plus').forEach(b => b.onclick = () => { location.hash = 'reglages'; vue(); const c = $(b.dataset.vers); c.closest('form').scrollIntoView(); c.focus({preventScroll:true}); });
 $('btnVoir').onclick = () => location.hash = '';
@@ -492,6 +535,8 @@ async function garderAllume(){ try { if ('wakeLock' in navigator && !document.hi
 document.addEventListener('visibilitychange', garderAllume);
 document.addEventListener('click', garderAllume);
 
+if (FERME) { document.body.classList.add('ferme'); document.title = 'Panneau ' + FERME; $('titreReg').textContent = 'Réglages du panneau ' + FERME; }
+$('liensFermes').innerHTML = ['','SG','NT','NV'].filter(f => f !== FERME).map(f => `<a href="Panneau.html${f ? '?ferme=' + f : ''}#reglages">${f ? 'Panneau ' + f : 'Panneau général'}</a>`).join('');
 $('rdvDate').value = cle(new Date());
 vue(); tic(); setInterval(tic, 1000); garderAllume();
 if (db) {

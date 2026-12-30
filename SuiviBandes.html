@@ -1769,6 +1769,7 @@ function lookupOTV(bat, age) {
     ...p,
     th,
     ecart: (typeof th === 'number' && isFinite(th)) ? p.lot - th : null,
+    thAfr: getTheoryOtvAtAge(bat, p.age ?? age, 'AFR'),
     norme: 'ORVIA strict',
     source: 'LOT Report (NB) + ' + thSource
   };
@@ -1822,6 +1823,8 @@ const DEFAULT_THRESHOLDS = {
   ponteDropO: 5, ponteDropR: 8,               // points de ponte vs moy 7j
   mortMult: 2.5, mortFloorO: 5, mortFloorR: 8, mortAbs: 12,  // pic mortalité
   ratioVar: 25,                               // % ratio eau/aliment vs base 7j
+  cptLentO: 35, cptLentR: 50,                 // compteur d'eau : % sous sa normale des 3 derniers mois
+  cptNidO: 35, cptNidR: 50, cptSolO: 20, cptSolR: 30, cptRise: 40,   // compteur d'eau : % vs 7 j
   icO: 550, icR: 650                          // indice conso g aliment / OAC (objectif paramétrable, + bas = mieux)
 };
 const REFORM_AGE = 70; // Âge de réforme forcé pour les prévisions fin de lot
@@ -1845,6 +1848,69 @@ function avgOf(arr, sel) {
 
 // Ligne considérée comme réellement renseignée : on ne se base pas seulement
 // sur l'effectif, car les lignes futures peuvent déjà contenir des formules.
+// ══════════════════════════════════════════════════════
+// EAU PAR COMPTEUR (nid et sol de chaque parc)
+// Le total du bâtiment cache un nid qui se tarit : les canes boivent plus au sol.
+// Chaque compteur est donc comparé à ses 7 derniers jours (chute, fuite) ET à son niveau
+// normal des 3 derniers mois (baisse lente, invisible en moyenne 7 j car la moyenne descend avec elle).
+// ══════════════════════════════════════════════════════
+const CPT_AGE_DEBUT = 25;   // avant 25 sem (entrée en ponte), les nids boivent beaucoup puis chutent de moitié : pas une panne
+function compteursEau(bat) {
+  const rows = bat.relevesRows, c0 = bat.cfg.releves.eau_L_SOL - 4, auj = todayKey();      // compteurs : 4 colonnes avant les litres
+  const parc = c => { for (let i = 0; i < DATA_START; i++) { const v = Number(rows[i]?.[c]); if (Number.isInteger(v) && v >= 10 && v <= 99) return v; } return null; };
+  const out = [];
+  [0, 1, 2, 3].forEach(n => {
+    const col = c0 + n, serie = [];
+    let avant = null;
+    for (let i = DATA_START; i < rows.length; i++) {
+      const key = cellKey(rows[i]?.[2]), v = numAt(rows[i], col);
+      if (!key || key > auj || v == null || v <= 0) continue;
+      if (avant) { const j = Math.round((Date.parse(key) - Date.parse(avant.key)) / 86400000); if (j > 0) serie.push({ key, age:numAt(rows[i], 3), l:(v - avant.v) / j }); }
+      avant = { key, v };
+    }
+    if (serie.length < 5) return;
+    const type = n % 2 ? 'nid' : 'sol';
+    out.push({ type, col:c0 + n - n % 2, serie });
+  });
+  const parcs = new Set(out.map(c => c.col)).size;
+  out.forEach(c => { const p = parcs > 1 ? parc(c.col) : null; c.nom = (c.type === 'nid' ? 'Nid' : 'Sol') + (parcs > 1 ? ' parc ' + (p ?? (c.col === c0 ? 1 : 2)) : ''); });
+  return out;
+}
+function analyseCompteur(c) {
+  const x = c.serie.filter(y => y.key <= targetKey), der = x[x.length - 1];
+  if (!der) return null;
+  const med = l => medianOf(l, v => v), v = der.l, r = { nom:c.nom, type:c.type, l:v, key:der.key, alerte:null };
+  const suivi = x.filter(y => y.age == null || y.age >= CPT_AGE_DEBUT);
+  const w = suivi.slice(-8, -1).map(y => y.l).filter(y => y > 0);
+  if (w.length < 5) return r;
+  const m7 = med(w), L = n => fmt(Math.round(n)) + ' L', nid = c.type === 'nid';
+  const pose = (level, txt) => { r.alerte = { level, txt:`${c.nom} : ${txt}` }; };
+  // Niveau normal : meilleure médiane de 14 jours sur les 90 derniers jours, sans compter les 10 derniers
+  const passe = suivi.slice(-100, -10).map(y => y.l).filter(y => y > 0);
+  let normal = null;
+  for (let i = 0; i + 14 <= passe.length; i++) normal = Math.max(normal ?? 0, med(passe.slice(i, i + 14)));
+  r.normal = normal;
+  if (v < 0) { pose('orange', 'relevé plus bas que la veille, compteur à vérifier'); return r; }
+  if (v === 0 && m7 > 10) { pose('red', `aucune consommation aujourd'hui (${L(m7)} d'habitude)`); return r; }
+  if (normal) {
+    const bas = 1 - TH.cptLentO / 100, m5 = i => med(x.slice(Math.max(0, i - 4), i + 1).map(y => y.l));
+    if (m5(x.length - 1) <= normal * bas && v <= normal * bas) {
+      let i = x.length - 1; while (i > 4 && m5(i - 1) <= normal * bas) i--;
+      const p = Math.round((1 - v / normal) * 100);
+      pose(p >= TH.cptLentR ? 'red' : 'orange', `−${p} % par rapport à la normale (${L(v)} au lieu de ${L(normal)}), ${x.length - i > 1 ? `depuis ${x.length - i} jours` : 'à surveiller'}. Pression ou pipettes ?`);
+      return r;
+    }
+  }
+  const dev = (v - m7) / m7 * 100, o = nid ? TH.cptNidO : TH.cptSolO, rg = nid ? TH.cptNidR : TH.cptSolR;
+  if (dev <= -o && m7 - v >= 15) pose(dev <= -rg ? 'red' : 'orange', `chute de ${Math.abs(dev).toFixed(0)} % (${L(v)} contre ${L(m7)} sur 7 j)`);
+  else if (dev >= TH.cptRise && v - m7 >= 30 && v > (normal || m7) * 1.2) pose(!nid && dev >= TH.cptRise * 1.5 ? 'red' : 'orange', `hausse de ${dev.toFixed(0)} % (${L(v)} contre ${L(m7)} sur 7 j). Fuite ?`);
+  return r;
+}
+function detectCompteurs(bat) {
+  return compteursEau(bat).map(analyseCompteur).filter(a => a && a.alerte && a.key === targetKey)
+    .map(a => ({ level:a.alerte.level, icon:'🚰', type:'Compteur ' + a.nom, txt:a.alerte.txt, bat:bat.batiment, dateKey:a.key }));
+}
+
 // Dernier jour réellement saisi d'un bâtiment, au plus tard le jour affiché.
 // Sans cela, un bâtiment pas encore saisi aujourd'hui sort de fausses alertes « Eau à 0 ».
 function jourBat(bat) {
@@ -1864,7 +1930,7 @@ function alerteRetard(nom, dernier) {
 }
 function alertesBat(bat) {
   const k = jourBat(bat);
-  return [...avecJour(bat, () => [...detectInputErrors(bat), ...detectAnomalies(bat), ...detectTrendAlerts(bat)]), ...(k ? alerteRetard(bat.batiment, k) : [])];
+  return [...avecJour(bat, () => [...detectInputErrors(bat), ...detectAnomalies(bat), ...detectCompteurs(bat), ...detectTrendAlerts(bat)]), ...(k ? alerteRetard(bat.batiment, k) : [])];
 }
 function hasDailyDataPoint(x) {
   return !!x && (
@@ -2163,7 +2229,7 @@ function projectionFinLot(bat) {
   // et non par cane encore vivante au jour affiché.
   const endThDetail = lookupTheoryCumulOACDetail(bat, endAge);
   const currentThDetail = lookupTheoryCumulOACDetail(bat, d.otv.age ?? last.age);
-  const endTh = endThDetail ? endThDetail.value : null;
+  let endTh = endThDetail ? endThDetail.value : null;
   const currentTh = currentThDetail ? currentThDetail.value : d.otv.th;
   let projectedOtv = null;
   let perf = { factor: 1, source: 'courbe théorique' };
@@ -2172,8 +2238,23 @@ function projectionFinLot(bat) {
   let cumulFactor = null;
   let trendFactor = null;
 
-  if (endTh != null && currentTh != null && currentTh > 0) {
-    // Méthode assouplie :
+  // Méthode principale : cumul réel du lot + ce qu'il reste à produire selon THÉORIES colonne Z (Cumul OAC AFR),
+  // corrigé du rythme réel des 4 dernières semaines. Le rythme compte de plus en plus avec l'âge
+  // (0 % à 40 sem, 100 % à 55 sem) : en début de lot il est trop instable pour être prolongé jusqu'à 70 sem.
+  // La mortalité est déjà dedans : le cumul réel est exprimé par ♀ de départ.
+  const ageCumul = d.otv.age ?? last.age;
+  const zFin = getTheoryOtvAtAge(bat, endAge, 'AFR'), zAct = getTheoryOtvAtAge(bat, ageCumul, 'AFR');
+  if (zFin != null && zAct != null && zFin > zAct) {
+    const avant = getReportCumulOacPoint(bat, ageCumul - 4, { completedOnly:true });
+    const zAvant = avant && avant.lot != null ? getTheoryOtvAtAge(bat, avant.age, 'AFR') : null;
+    const brut = zAvant != null && zAct > zAvant ? (d.otv.lot - avant.lot) / (zAct - zAvant) : 1;
+    const rythme = 1 + (clamp(brut, 0.75, 1.15) - 1) * clamp((ageCumul - 40) / 15, 0, 1);
+    projectedOtv = d.otv.lot + (zFin - zAct) * rythme;
+    endTh = zFin;
+    perf = { factor: rythme, source: `cumul réel ${fmt(d.otv.lot,1)} + reste théorique AFR ${fmt(zFin - zAct,1)} × rythme ${fmt(rythme,2)}` };
+    mortProj = { ...getMortalityProjectionFactor(bat, s, d, endAge), factor: null, impactOtv: null };
+  } else if (endTh != null && currentTh != null && currentTh > 0) {
+    // Secours si la colonne Z manque. Méthode assouplie :
     // 1) on part de la moyenne ORVIA/AFR à 70 sem ;
     // 2) on ajoute une partie de l'avance/retard actuel en OAC/♀ départ ;
     // 3) on corrige légèrement avec la tendance récente ;
@@ -2237,7 +2318,7 @@ function projectionFinLot(bat) {
   const missingEggs = retard != null && initialFemales ? Math.round(Math.min(0, retard) * initialFemales) : null;
   return {
     endAge, projectedOtv, retard, mortFinal, missingEggs, endTh, currentTh, endThDetail, currentThDetail,
-    projectionBase: 'moyenne THÉORIES Cumul OAC ORVIA/AFR 70 sem + écart actuel + tendance - surmortalité',
+    projectionBase: 'cumul réel + reste THÉORIES colonne Z (Cumul OAC AFR) × rythme récent',
     baseBeforeMort,
     cumulFactor, trendFactor,
     perfFactor: perf.factor, perfSource: perf.source,
@@ -2414,8 +2495,9 @@ function otvBadge(otv) {
 function otvSub(otv) {
   if (!otv) return 'cumul production';
   const parts = [];
-  if (otv.th != null)    parts.push(`obj ${otv.th.toFixed(1)}`);
-  if (otv.ecart != null) parts.push(`${otv.ecart>=0?'+':''}${otv.ecart.toFixed(1)} œ/♀`);
+  const ec = x => `${x>=0?'+':''}${x.toFixed(1)}`;
+  if (otv.th != null)    parts.push(`ORVIA ${otv.th.toFixed(1)}${otv.ecart != null ? ` (${ec(otv.ecart)})` : ''}`);
+  if (otv.thAfr != null) parts.push(`AFR ${otv.thAfr.toFixed(1)} (${ec(otv.lot - otv.thAfr)})`);
   return parts.join(' · ') || 'cumul production';
 }
 
@@ -2502,6 +2584,8 @@ function renderCard(bat) {
     ? ` · Livraison : <strong>${fmt(d.livraison)} kg</strong>` : '';
 
   const eauSol  = d.eau_L_SOL  != null ? `SOL ${fmt(d.eau_L_SOL, 0)} L` : '';
+  const cptA = compteursEau(bat).map(analyseCompteur).filter(a => a && a.key === d.actualKey);
+  const cptHtml = cptA.length > 2 ? `<div class="ind-sub">${cptA.map(a => `<span${a.alerte ? ` style="color:var(--${a.alerte.level});font-weight:700"` : ''}>${esc(a.nom.replace('parc ', 'P'))} ${fmt(a.l)}</span>`).join(' · ')}</div>` : '';
   const eauNids = d.eau_L_NIDS != null ? ` · NIDS ${fmt(d.eau_L_NIDS, 0)} L` : '';
 
   const declStr = d.decl_total != null
@@ -2526,7 +2610,7 @@ function renderCard(bat) {
   const ic = computeIC(bat, targetKey);
   const obsToday = getObsFor(bat.batiment);
   const obsHtml = obsToday.length ? `<div class="obs-list">${obsToday.map(o=>`<div class="obs-item"><span class="obs-date">${keyToFr(targetKey,false)}</span>${esc(o.text).replace(/\n/g,'<br>')}</div>`).join('')}</div>` : '';
-  const projHtml = proj ? `<div class="ind-row"><div class="ind-left"><span class="ind-icon">🔮</span><span class="ind-name">Prévision fin lot</span></div><div class="ind-right"><div class="ind-main">${fmt(proj.projectedOtv,1)} OAC/♀ à ${fmt(proj.endAge,0)} sem</div><div class="ind-sub">${proj.retard!=null ? (proj.retard>=0?'avance ':'retard ') + (proj.retard>=0?'+':'') + proj.retard.toFixed(1) + ' OAC/♀' : ''}${proj.missingEggs!=null && proj.missingEggs<0 ? ' · ' + fmt(Math.abs(proj.missingEggs)) + ' œufs manquants' : ''} · ${proj.perfSource || 'base + écart actuel'} · effet mortalité ×${fmt(proj.mortFactor,2)}${proj.mortImpactOtv!=null ? ' (' + (proj.mortImpactOtv>=0?'+':'') + fmt(proj.mortImpactOtv,1) + ' OAC/♀)' : ''} · réforme 70 sem · mortalité finale ${fmt(proj.mortFinal)}${proj.mortFinalPct!=null ? ' (' + fmt(proj.mortFinalPct,1) + ' %)' : ''}${proj.mortFutureDeaths!=null ? ' · morts prévus restants ' + fmt(proj.mortFutureDeaths) : ''}${proj.mortAgeAccel!=null ? ' · hausse âge ×' + fmt(proj.mortAgeAccel,2) : ''}</div></div></div>` : '';
+  const projHtml = proj ? `<div class="ind-row"><div class="ind-left"><span class="ind-icon">🔮</span><span class="ind-name">Prévision fin lot</span></div><div class="ind-right"><div class="ind-main">${fmt(proj.projectedOtv,1)} OAC/♀ à ${fmt(proj.endAge,0)} sem</div><div class="ind-sub">${proj.retard!=null ? (proj.retard>=0?'avance ':'retard ') + (proj.retard>=0?'+':'') + proj.retard.toFixed(1) + ' OAC/♀ sur la théorie AFR (' + fmt(proj.endTh,1) + ')' : ''}${proj.missingEggs!=null && proj.missingEggs<0 ? ' · ' + fmt(Math.abs(proj.missingEggs)) + ' œufs manquants' : ''} · ${proj.perfSource || 'base + écart actuel'}${proj.mortFactor!=null ? ' · effet mortalité ×' + fmt(proj.mortFactor,2) : ''}${proj.mortImpactOtv!=null ? ' (' + (proj.mortImpactOtv>=0?'+':'') + fmt(proj.mortImpactOtv,1) + ' OAC/♀)' : ''} · réforme 70 sem · mortalité finale ${fmt(proj.mortFinal)}${proj.mortFinalPct!=null ? ' (' + fmt(proj.mortFinalPct,1) + ' %)' : ''}${proj.mortFutureDeaths!=null ? ' · morts prévus restants ' + fmt(proj.mortFutureDeaths) : ''}${proj.mortAgeAccel!=null ? ' · hausse âge ×' + fmt(proj.mortAgeAccel,2) : ''}</div></div></div>` : '';
 
   return `
   <div class="bat-card" onclick="openDetail('${bat.batiment}')">
@@ -2660,7 +2744,7 @@ function renderCard(bat) {
         </div>
         <div class="ind-right">
           <div class="ind-main">${fmt(d.eau_L_tot, 0)} L</div>
-          <div class="ind-sub">${eauBadge(d.eau_mLF)} · ${eauSol}${eauNids}</div>
+          <div class="ind-sub">${eauBadge(d.eau_mLF)} · ${eauSol}${eauNids}</div>${cptHtml}
         </div>
       </div>
 
@@ -3256,7 +3340,7 @@ function openDetail(batName) {
       <div class="chart-canvas-wrap"><canvas id="ch-ponte"></canvas></div>
     </div>
     <div class="chart-block">
-      <div class="chart-title">📈 Production cumulée OAC /♀ — réel vs objectif ORVIA</div>
+      <div class="chart-title">📈 Production cumulée OAC /♀ — réel vs théories ORVIA et AFR</div>
       <div class="chart-canvas-wrap"><canvas id="ch-otv"></canvas></div>
     </div>
     <div class="chart-block">
@@ -3266,6 +3350,10 @@ function openDetail(batName) {
     <div class="chart-block">
       <div class="chart-title">💧🌾 Consommation eau (mL/♀) & aliment (g/♀)</div>
       <div class="chart-canvas-wrap"><canvas id="ch-conso"></canvas></div>
+    </div>
+    <div class="chart-block">
+      <div class="chart-title">🚰 Eau par compteur (L/jour)</div>
+      <div class="chart-canvas-wrap"><canvas id="ch-cpt"></canvas></div>
     </div>
     <div class="chart-block">
       <div class="chart-title">⚖️ Pesées ♀ — poids moyen par parc (kg)</div>
@@ -3327,7 +3415,7 @@ function openDetail(batName) {
   // LOT et TH lus dans Report (NB), bloc "CUMUL OAC/♀ départ" : W=LOT, X=TH, Y=N+/- selon la capture.
   const rep = bat.reportNBRows || [];
   const oacCols = findReportCumulOacColumns(bat);
-  const otvLbl = [], otvReal = [], otvObj = [], otvPrev = [];
+  const otvLbl = [], otvReal = [], otvObj = [], otvAfr = [], otvPrev = [];
   for (let i = 7; i < rep.length; i++) {
     const a = rep[i]?.[2];
     if (typeof a !== 'number') continue;
@@ -3337,6 +3425,7 @@ function openDetail(batName) {
     otvLbl.push('S' + a);
     otvReal.push((typeof lot === 'number' && lot > 0 && typeof ec === 'number' && isFinite(ec)) ? lot : null);
     otvObj.push((typeof thOrvia === 'number' && thOrvia > 0) ? thOrvia : null);
+    otvAfr.push(typeof bat.theory?.[Math.round(a)]?.otvAfr === 'number' ? bat.theory[Math.round(a)].otvAfr : null);
     if (_prevForCharts) {
       const pa = _prevForCharts.prof.ages[Math.round(a)] || _prevForCharts.prof.ages[String(Math.round(a))];
       otvPrev.push(pa && pa.oacCum != null ? pa.oacCum : null);
@@ -3344,7 +3433,8 @@ function openDetail(batName) {
   }
   const otvDatasets = [
     { label:'Réel œ/♀', data:otvReal, borderColor:COL.green, backgroundColor:'rgba(30,126,52,0.08)', fill:true, spanGaps:true },
-    { label:'Objectif ORVIA œ/♀ (THÉORIES)', data:otvObj, borderColor:COL.orange, borderDash:[6,4], spanGaps:true }
+    { label:'Objectif ORVIA œ/♀ (THÉORIES)', data:otvObj, borderColor:COL.orange, borderDash:[6,4], spanGaps:true },
+    { label:'Théorie AFR œ/♀ (colonne Z)', data:otvAfr, borderColor:COL.navy, borderDash:[3,3], spanGaps:true }
   ];
   if (_prevForCharts && otvPrev.some(v => v != null)) {
     otvDatasets.push({ label:'Bande N-1 œ/♀', data:otvPrev, borderColor:COL.grey, borderDash:[2,3], spanGaps:true });
@@ -3388,6 +3478,19 @@ function openDetail(batName) {
         y1:{ position:'right', min:0, max:R.alimMax, title:{ display:true, text:'g/♀', font:{ size:10 } }, grid:{ display:false }, ticks:{ font:{ size:10 } } }
       }
     }
+  }));
+
+  // 3b ── Eau par compteur : sol à gauche, nids à droite (volumes très différents)
+  const cpts = compteursEau(bat), parJour = cpts.map(c => Object.fromEntries(c.serie.map(x => [x.key, x.l])));
+  const coulCpt = { sol:['#0E6B8A','#5DA9C4'], nid:['#C84B00','#E8A33D'] }, vusCpt = { sol:0, nid:0 };
+  detailCharts.push(new Chart(document.getElementById('ch-cpt'), {
+    type:'line',
+    data:{ labels, datasets: cpts.map((c, i) => ({ label:c.nom, data:s.map(x => { const v = parJour[i][x.key]; return v >= 0 ? v : null; }),
+      borderColor: coulCpt[c.type][vusCpt[c.type]++ % 2], yAxisID: c.type === 'nid' ? 'y1' : 'y', spanGaps:true })) },
+    options:{ ...baseOpts(), scales:{
+      x:{ ticks:{ maxTicksLimit:10, font:{ size:9 } }, grid:{ display:false } },
+      y:{ position:'left', min:0, title:{ display:true, text:'sol (L)', font:{ size:10 } }, ticks:{ font:{ size:10 } } },
+      y1:{ position:'right', min:0, title:{ display:true, text:'nids (L)', font:{ size:10 } }, grid:{ display:false }, ticks:{ font:{ size:10 } } } } }
   }));
 
   // 4 ── Pesées par parc (échelle poids globale)
@@ -3696,7 +3799,7 @@ function meetingData(jourExact = false) {
   const rows = bats.map(bn => {
     const bat = store[bn];
     const calcul = () => ({ bat:bn, d:extractDay(bat, targetKey), h:getHealthScore(bat), proj:projectionFinLot(bat),
-      alerts: jourExact ? [...detectInputErrors(bat), ...detectAnomalies(bat), ...detectTrendAlerts(bat)] : null });
+      alerts: jourExact ? [...detectInputErrors(bat), ...detectAnomalies(bat), ...detectCompteurs(bat), ...detectTrendAlerts(bat)] : null });
     const r = jourExact ? calcul() : avecJour(bat, calcul);
     if (!r.alerts) r.alerts = alertesBat(bat);
     return r;
@@ -3723,7 +3826,7 @@ document.getElementById('meeting-overlay').addEventListener('click', e => { if (
 function buildReportHtml() {
   const rows = meetingData();
   const alerts = rows.flatMap(r=>r.alerts);
-  const cards = rows.map(r => `<div class="report-card"><h3>${r.bat} — score ${r.h.score}/100</h3><p>Âge ${r.d.age ?? '—'} sem · Effectif ${fmt(r.d.fin_glob)} · Ponte ${pct(r.d.taux_ponte,1)} · OAC ${fmt(r.d.oac)} · Eau ${fmt(r.d.eau_L_tot)} L · Aliment ${fmt(r.d.alim_grsF,1)} g/♀</p><p>Projection : ${r.proj ? fmt(r.proj.projectedOtv,1)+' OAC/♀ · '+(r.proj.retard>=0?'+':'')+r.proj.retard.toFixed(1)+' vs obj · effet mortalité ×'+fmt(r.proj.mortFactor,2)+' · mortalité finale '+fmt(r.proj.mortFinal) : '—'}</p></div>`).join('');
+  const cards = rows.map(r => `<div class="report-card"><h3>${r.bat} — score ${r.h.score}/100</h3><p>Âge ${r.d.age ?? '—'} sem · Effectif ${fmt(r.d.fin_glob)} · Ponte ${pct(r.d.taux_ponte,1)} · OAC ${fmt(r.d.oac)} · Eau ${fmt(r.d.eau_L_tot)} L · Aliment ${fmt(r.d.alim_grsF,1)} g/♀</p><p>Projection : ${r.proj ? fmt(r.proj.projectedOtv,1)+' OAC/♀ · '+(r.proj.retard>=0?'+':'')+r.proj.retard.toFixed(1)+' vs théorie AFR · mortalité finale '+fmt(r.proj.mortFinal) : '—'}</p></div>`).join('');
   const alertRows = alerts.map(a=>`<tr><td>${a.bat}</td><td>${esc(a.type||a.icon)}</td><td>${esc(a.txt)}</td></tr>`).join('') || '<tr><td colspan="3">Aucune alerte</td></tr>';
   const obs = Object.keys(store).flatMap(bn=>getObsSeries(bn).map(o=>({bat:bn,...o})));
   const obsRows = obs.map(o=>`<tr><td>${keyToFr(o.key)}</td><td>${o.bat}</td><td>${esc(o.text).replace(/\n/g,'<br>')}</td></tr>`).join('') || '<tr><td colspan="3">Aucun commentaire</td></tr>';
@@ -4154,13 +4257,25 @@ function recoitPC(tout) {
     (async () => { try { await archiveLotProfiles(); await loadLotHistories(); } catch (e) { console.warn('historique bandes:', e); } })();
   }
 }
+// Chiffres des cartes, repris tels quels par le panneau
+function resumeBat(b) {
+  const d = extractDay(b, targetKey), p = projectionFinLot(b);
+  return { lot:b.lot, age:d.age, eff:d.fin_glob, mort:d.mort_glob, ponte:d.taux_ponte, sol:d.pct_nids != null ? 100 - d.pct_nids : null, decl:d.decl_pct, oac:d.oac,
+    cumul:d.otv ? d.otv.lot : null, afr:d.otv ? d.otv.thAfr : null, prev:p ? p.projectedOtv : null, prevAfr:p ? p.endTh : null,
+    eau:d.eau_L_tot, eauMl:d.eau_mLF, alim:d.alim_grsF, poids:d.poidsOAC ? d.poidsOAC.value : null,
+    cpt:compteursEau(b).map(analyseCompteur).filter(a => a && a.key === d.actualKey).map(a => ({ nom:a.nom, l:a.l, etat:a.alerte ? a.alerte.level : '' })) };
+}
+function resumeMale(m) {
+  const s = m.serie, x = s[s.length - 1], don = [...s].reverse().find(y => y.testes > 0);
+  return x ? { male:true, lot:m.lot, age:x.age, eff:x.fin, eau:x.eauL, eauMl:x.eauMl, tMin:x.tMin, tMax:x.tMax, ok:don && don.ok, testes:don && don.testes, tubes:don && don.tubes, donDate:don && don.key } : null;
+}
 // Résumé transmis au panneau des salles de pause
 function envoiePanneau(erreur) {
   if (parent === window) return;
   targetKey = todayKey();
   const bats = erreur ? [] : [
-    ...Object.values(store).map(b => { const h = avecJour(b, () => getHealthScore(b)); return { bat:b.batiment, date:jourBat(b), score:h.score, cls:h.cls, alertes:alertesBat(b) }; }),
-    ...Object.values(males).map(m => ({ bat:m.batiment, date:m.serie.length ? m.serie[m.serie.length - 1].key : null, score:null, alertes:alertesMale(m) }))
+    ...Object.values(store).map(b => { const h = avecJour(b, () => getHealthScore(b)); return { bat:b.batiment, date:jourBat(b), score:h.score, cls:h.cls, alertes:alertesBat(b), resume:avecJour(b, () => resumeBat(b)) }; }),
+    ...Object.values(males).map(m => ({ bat:m.batiment, date:m.serie.length ? m.serie[m.serie.length - 1].key : null, score:null, alertes:alertesMale(m), resume:resumeMale(m) }))
   ].filter(b => b.date);
   parent.postMessage({ source:'suivibandes', erreur:erreur || null, bats: JSON.parse(JSON.stringify(bats)) }, location.protocol === 'file:' ? '*' : location.origin);
 }
@@ -4183,6 +4298,11 @@ function openSettings() {
   const groups = [
     ['💧 Eau (vs moyenne 7 j)', [
       ['eauDropO','Baisse — orange (%)'],['eauDropR','Baisse — rouge (%)'],['eauRise','Hausse — orange (%)']
+    ]],
+    ['🚰 Chaque compteur (nid / sol de chaque parc)', [
+      ['cptLentO','Sous la normale 3 mois — orange (%)'],['cptLentR','Sous la normale 3 mois — rouge (%)'],
+      ['cptNidO','Nid, chute vs 7 j — orange (%)'],['cptNidR','Nid, chute vs 7 j — rouge (%)'],
+      ['cptSolO','Sol, chute vs 7 j — orange (%)'],['cptSolR','Sol, chute vs 7 j — rouge (%)'],['cptRise','Hausse (fuite) — orange (%)']
     ]],
     ['🌾 Aliment', [['alimVar','Variation — orange (%)']]],
     ['🥚 Ponte (points vs moyenne 7 j)', [['ponteDropO','Baisse — orange (pts)'],['ponteDropR','Baisse — rouge (pts)']]],
