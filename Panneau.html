@@ -54,7 +54,7 @@ body.ferme .col.g:not(.soir) #c-suivi>h2{display:none}
 .carte>h2 .ic{color:var(--l)}
 .carte>h2 span{margin-left:auto;font-size:.88em;font-weight:500;color:var(--doux)}
 .col.d .carte+.carte{border-top:1px solid var(--trait);padding-top:.7em}
-#c-suivi,#c-resultats{--l:var(--jaune)}#c-controles{--l:var(--violet)}#c-bandes{--l:var(--orange)}#c-planning{--l:var(--vert)}
+#c-suivi,#c-resultats{--l:var(--jaune)}#c-controles,#c-ia{--l:var(--violet)}#c-bandes{--l:var(--orange)}#c-planning{--l:var(--vert)}
 .corps{flex:1;min-height:0;overflow:auto;-webkit-overflow-scrolling:touch;scrollbar-width:thin;scrollbar-color:var(--trait) transparent}
 .vide{color:var(--doux);padding:.3em 0}
 @keyframes arrive{0%,100%{box-shadow:0 0 0 0 transparent}50%{box-shadow:0 0 0 .3em var(--l)}}
@@ -127,6 +127,16 @@ body.ferme .col.g:not(.soir) #c-suivi>h2{display:none}
 
 #c-controles{flex:0 1 auto}
 .col.d>#c-bandes{flex:0 0 auto;max-height:62%}
+/* Analyse IA : tout le texte reste visible, la taille des lettres s'ajuste (ajusteIA) */
+.col.d.avecIA{gap:.6em}.col.d.avecIA>#c-bandes,.col.d.avecIA>#c-ia{flex:0 1 auto;max-height:none}
+.duo{display:contents}.col.d .duo .carte{border-top:1px solid var(--trait);padding-top:.7em}
+@media (min-width:761px) and (min-aspect-ratio:1/1),(min-width:1101px){
+  .avecIA .duo{flex:1 1 0;min-height:5em;display:flex;gap:1.4em;border-top:1px solid var(--trait);padding-top:.7em}.avecIA .duo:has(.note+.note){min-height:9.6em}
+  .col.d.avecIA .duo .carte{border:0;padding:0;min-width:0}
+  .avecIA .duo h2{white-space:nowrap}.avecIA .duo h2 span{display:none}.avecIA .duo h2 .plus{margin-left:auto}
+  .avecIA .duo .note{min-height:0;padding:.3em 0}.avecIA .duo .rdv{flex-wrap:wrap;gap:0 .65em}.avecIA .duo .rdv time{width:auto}.avecIA .duo .rdv span{flex:1 0 100%;padding-left:1.85em}
+}
+#ia p{padding:.16em 0;line-height:1.3;overflow-wrap:anywhere}#ia b{font-weight:700;color:var(--violet)}
 .bats{display:grid;gap:.5em;margin-bottom:.5em}.bats:last-child{margin:0}
 .b4{grid-template-columns:repeat(4,minmax(0,1fr))}.b3{grid-template-columns:repeat(3,minmax(0,1fr))}
 .bat{border-radius:1em .4em 1em .4em;padding:.45em .7em;background:rgba(88,150,190,.15);font-size:.92em}
@@ -222,7 +232,7 @@ td small{font-weight:500;color:var(--doux);font-size:.72em}
 </head>
 <body>
 
-<svg width="0" height="0" style="position:absolute" aria-hidden="true"><symbol id="i-oeil" viewBox="0 0 24 24"><path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12zM12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6"/></symbol><symbol id="i-note" viewBox="0 0 24 24"><path d="M5 4h14v11l-5 5H5zM14 20v-5h5M8 9h8M8 13h4"/></symbol><symbol id="i-cal" viewBox="0 0 24 24"><path d="M4 6h16v14H4zM4 10h16M8 3v4M16 3v4M8 14h3"/></symbol><symbol id="i-lune" viewBox="0 0 24 24"><path d="M20 14A8 8 0 0 1 10 4a8 8 0 1 0 10 10z"/></symbol><symbol id="i-oeuf" viewBox="0 0 24 24"><path d="M12 3c4 0 7 7 7 11a7 7 0 0 1-14 0c0-4 3-11 7-11z"/></symbol><symbol id="i-graph" viewBox="0 0 24 24"><path d="M4 20V10M10 20V4M16 20v-8M22 20H2"/></symbol><symbol id="i-goutte" viewBox="0 0 24 24"><path d="M12 3s6 7 6 11a6 6 0 0 1-12 0c0-4 6-11 6-11z"/></symbol><symbol id="i-robinet" viewBox="0 0 24 24"><path d="M3 10h9a5 5 0 0 1 5 5v1M9 10V6M6 6h6M17 20v.5"/></symbol><symbol id="i-epi" viewBox="0 0 24 24"><path d="M12 21V8M12 12c-4 0-5-3-5-5 3 0 5 2 5 5zM12 12c4 0 5-3 5-5-3 0-5 2-5 5zM12 18c-4 0-5-3-5-5 3 0 5 2 5 5zM12 18c4 0 5-3 5-5-3 0-5 2-5 5zM12 7V3"/></symbol><symbol id="i-baisse" viewBox="0 0 24 24"><path d="M3 6l6 7 4-4 8 9M21 12v6h-6"/></symbol><symbol id="i-balance" viewBox="0 0 24 24"><path d="M12 4v16M7 20h10M4 7h16M4 7l-2 6h5zM20 7l-3 6h5z"/></symbol><symbol id="i-horloge" viewBox="0 0 24 24"><path d="M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18M12 7v5l3 3"/></symbol><symbol id="i-crayon" viewBox="0 0 24 24"><path d="M4 20l1-5L16 4l4 4L9 19z"/></symbol><symbol id="i-reglage" viewBox="0 0 24 24"><path d="M4 7h9M19 7h1M4 17h1M11 17h9M16 4v6M8 14v6"/></symbol></svg>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><symbol id="i-oeil" viewBox="0 0 24 24"><path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12zM12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6"/></symbol><symbol id="i-note" viewBox="0 0 24 24"><path d="M5 4h14v11l-5 5H5zM14 20v-5h5M8 9h8M8 13h4"/></symbol><symbol id="i-ia" viewBox="0 0 24 24"><path d="M10 4l1.8 5.2L17 11l-5.2 1.8L10 18l-1.8-5.2L3 11l5.2-1.8zM18.5 15l.8 2.2 2.2.8-2.2.8-.8 2.2-.8-2.2-2.2-.8 2.2-.8z"/></symbol><symbol id="i-cal" viewBox="0 0 24 24"><path d="M4 6h16v14H4zM4 10h16M8 3v4M16 3v4M8 14h3"/></symbol><symbol id="i-lune" viewBox="0 0 24 24"><path d="M20 14A8 8 0 0 1 10 4a8 8 0 1 0 10 10z"/></symbol><symbol id="i-oeuf" viewBox="0 0 24 24"><path d="M12 3c4 0 7 7 7 11a7 7 0 0 1-14 0c0-4 3-11 7-11z"/></symbol><symbol id="i-graph" viewBox="0 0 24 24"><path d="M4 20V10M10 20V4M16 20v-8M22 20H2"/></symbol><symbol id="i-goutte" viewBox="0 0 24 24"><path d="M12 3s6 7 6 11a6 6 0 0 1-12 0c0-4 6-11 6-11z"/></symbol><symbol id="i-robinet" viewBox="0 0 24 24"><path d="M3 10h9a5 5 0 0 1 5 5v1M9 10V6M6 6h6M17 20v.5"/></symbol><symbol id="i-epi" viewBox="0 0 24 24"><path d="M12 21V8M12 12c-4 0-5-3-5-5 3 0 5 2 5 5zM12 12c4 0 5-3 5-5-3 0-5 2-5 5zM12 18c-4 0-5-3-5-5 3 0 5 2 5 5zM12 18c4 0 5-3 5-5-3 0-5 2-5 5zM12 7V3"/></symbol><symbol id="i-baisse" viewBox="0 0 24 24"><path d="M3 6l6 7 4-4 8 9M21 12v6h-6"/></symbol><symbol id="i-balance" viewBox="0 0 24 24"><path d="M12 4v16M7 20h10M4 7h16M4 7l-2 6h5zM20 7l-3 6h5z"/></symbol><symbol id="i-horloge" viewBox="0 0 24 24"><path d="M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18M12 7v5l3 3"/></symbol><symbol id="i-crayon" viewBox="0 0 24 24"><path d="M4 20l1-5L16 4l4 4L9 19z"/></symbol><symbol id="i-reglage" viewBox="0 0 24 24"><path d="M4 7h9M19 7h1M4 17h1M11 17h9M16 4v6M8 14v6"/></symbol></svg>
 
 <div id="panneau">
   <div class="tete">
@@ -239,8 +249,9 @@ td small{font-weight:500;color:var(--doux);font-size:.72em}
     </div>
     <div class="col d">
       <section class="carte" id="c-bandes"><h2><svg class="ic" aria-hidden="true"><use href="#i-oeil"/></svg>À surveiller <span id="nbDet"></span></h2><div class="corps" id="bandes"><div class="vide">Chargement…</div></div></section>
-      <section class="carte" id="c-notes"><h2><svg class="ic" aria-hidden="true"><use href="#i-note"/></svg>Pense-bête <span id="nbNotes"></span><button class="plus" data-vers="noteTxt" aria-label="Ajouter une note">＋</button></h2><div class="corps" id="notes"></div></section>
-      <section class="carte" id="c-planning"><h2><svg class="ic" aria-hidden="true"><use href="#i-cal"/></svg>Planning <span id="nbRdv"></span><button class="plus" data-vers="rdvTxt" aria-label="Ajouter une tâche au planning">＋</button></h2><div class="corps" id="planning"></div></section>
+      <section class="carte" id="c-ia" hidden><h2><svg class="ic" aria-hidden="true"><use href="#i-ia"/></svg>Analyse IA <span id="iaDu"></span></h2><div class="corps" id="ia"></div></section>
+      <div class="duo"><section class="carte" id="c-notes"><h2><svg class="ic" aria-hidden="true"><use href="#i-note"/></svg>Pense-bête <span id="nbNotes"></span><button class="plus" data-vers="noteTxt" aria-label="Ajouter une note">＋</button></h2><div class="corps" id="notes"></div></section>
+      <section class="carte" id="c-planning"><h2><svg class="ic" aria-hidden="true"><use href="#i-cal"/></svg>Planning <span id="nbRdv"></span><button class="plus" data-vers="rdvTxt" aria-label="Ajouter une tâche au planning">＋</button></h2><div class="corps" id="planning"></div></section></div>
     </div>
   </div>
   <div id="sig" hidden></div>
@@ -416,7 +427,7 @@ function afficheBandes(){
     + (ok.length ? `<div class="ras">Rien à signaler sur ${ok.map(b => esc(b.bat + jour(b))).join(', ')}</div>` : '') || '<div class="vide">Aucune donnée reçue de cette ferme</div>';
   const ids = new Set(pb.flatMap(b => b.alertes.map(a => b.bat + a.type + a.dateKey + a.level)));
   if (alertesConnues && [...ids].some(i => !alertesConnues.has(i))) { const c = $('c-bandes'); c.classList.remove('neuf'); void c.offsetWidth; c.classList.add('neuf'); }
-  alertesConnues = ids;
+  alertesConnues = ids; ajusteIA();
 }
 // Mêmes chiffres que les cartes de SuiviBandes
 const val = (n, d=0, u='') => n === null || n === undefined ? '–' : fr(n,d) + u;
@@ -555,11 +566,35 @@ function affichePlanning(){
     : '<div class="vide">Rien de prévu. Ajoutez une tâche avec ＋.</div>';
 }
 
+// ── Analyse IA ───────────────────────────────────────────
+// Chaque soir, l'IA dépose dans le pense-bête une note « Dot – 30/12/2026 | SG … » suivie d'une ligne par point.
+// La dernière s'affiche dans son propre encadré ; aucune n'apparaît dans le pense-bête.
+const estIA = n => /^\s*(dot|analyse ia)\b[^\n]*\d{1,2}\/\d{1,2}/i.test(n.texte || '');
+const derniereIA = () => Object.values(perso.notes || {}).filter(estIA).sort((a,b) => (b.ts||0)-(a.ts||0))[0];
+function afficheIA(){
+  const n = derniereIA(); if (!n) { $('ia').innerHTML = ''; return ajusteIA(); }
+  const d = new Date(n.ts || 0), k = cle(d), h = d.toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit'});
+  $('iaDu').textContent = !n.ts ? '' : k === cle(decale(0)) ? `aujourd'hui à ${h}` : k === cle(decale(-1)) ? `hier à ${h}` : `du ${jourMois(k)}`;
+  const l = n.texte.trim().split('\n'), titre = l[0].match(/^[^•]*/)[0];
+  const reste = (l[0].slice(titre.length) + '\n' + l.slice(1).join('\n')).split('\n').map(x => x.trim()).filter(Boolean);
+  $('ia').innerHTML = (reste.length ? reste : [titre]).map(x => { const t = x.replace(/^[•*–-]\s*/, ''), m = t.match(/^([^:.]{2,24}?)\s*:\s+(.+)$/);
+    return `<p>${m ? `<b>${esc(m[1])} :</b> ${esc(m[2])}` : esc(t)}</p>`; }).join('');
+  ajusteIA();
+}
+// Réduit les lettres de « À surveiller » et « Analyse IA » jusqu'à ce que tout tienne sans défiler
+function ajusteIA(){
+  const z = [$('ia'), $('bandes')], ici = !$('c-ia').hidden;
+  document.querySelector('.col.d').classList.toggle('avecIA', ici);
+  for (let t = 1; t >= .6; t -= .03) { z.forEach(e => e.style.fontSize = ici ? t + 'em' : ''); if (!ici || z.every(e => e.scrollHeight <= e.clientHeight + 1)) break; }
+}
+addEventListener('resize', () => ajusteIA());
+if (document.fonts) document.fonts.ready.then(() => ajusteIA());
+
 // ── Pense-bête ───────────────────────────────────────────
 const listeNotes = () => Object.entries(perso.notes || {}).map(([id,n]) => ({id,...n}))
   .sort((a,b) => (!!a.fait - !!b.fait) || (!!b.important - !!a.important) || (a.ts||0)-(b.ts||0));
 function afficheNotes(){
-  const l = listeNotes().filter(recent), reste = l.filter(n => !n.fait).length;
+  const l = listeNotes().filter(n => recent(n) && !estIA(n)), reste = l.filter(n => !n.fait).length;
   $('nbNotes').textContent = reste ? `${reste} à faire` : '';
   $('notes').innerHTML = l.length ? l.map(n => `<button class="note ${n.important?'imp':''} ${n.fait?'fait':''}" data-id="${esc(n.id)}" aria-pressed="${!!n.fait}"><i>${n.fait?'✓':''}</i><span>${esc(n.texte)}</span></button>`).join('')
     : '<div class="vide">Rien à faire. Ajoutez une note avec ＋.</div>';
@@ -588,20 +623,21 @@ function afficheSignal(){
 // ── Blocs et réglages ────────────────────────────────────
 const DEFAUT = FERME ? {controles:false, resultats:false} : {suivi:false};   // blocs masqués tant qu'on ne les coche pas
 const actif = k => { const v = (perso.blocs || {})[k]; return v === undefined ? DEFAUT[k] !== false : v !== false; };
-const BLOCS = {suivi:'🦆 Suivi des bandes (chiffres SuiviBandes)', controles:'🌙 Contrôle du soir', bandes:'🔎 À surveiller (SuiviBandes)', resultats:'📊 Résultats des fermes', notes:'📝 Pense-bête', planning:'📅 Planning', astreinte:'📞 Astreinte', signalements:'🚨 Signalements'};
+const BLOCS = {suivi:'🦆 Suivi des bandes (chiffres SuiviBandes)', controles:'🌙 Contrôle du soir', bandes:'🔎 À surveiller (SuiviBandes)', resultats:'📊 Résultats des fermes', ia:'✨ Analyse IA', notes:'📝 Pense-bête', planning:'📅 Planning', astreinte:'📞 Astreinte', signalements:'🚨 Signalements'};
 function appliqueBlocs(){
   ['suivi','resultats','bandes','notes','planning'].forEach(k => $('c-'+k).hidden = !actif(k));
+  $('c-ia').hidden = !actif('ia') || !derniereIA();
   lanceMoteur(actif('bandes') || actif('suivi'));
   // Le contrôle du soir n'apparaît que lorsqu'au moins un bâtiment du jour est validé
   const soir = Object.keys(controles[cle(decale(0))] || {}).length > 0 || erreursCtrl.size > 0;
   $('c-controles').hidden = !actif('controles') || !soir;
   document.querySelector('.col.g').classList.toggle('soir', !$('c-controles').hidden);
   $('astreinte').hidden = !actif('astreinte');
-  document.querySelectorAll('.col').forEach(c => c.hidden = ![...c.children].some(x => !x.hidden));
-  afficheSignal();
+  document.querySelectorAll('.col').forEach(c => c.hidden = ![...c.querySelectorAll('.carte')].some(x => !x.hidden));
+  afficheSignal(); ajusteIA();
 }
 function afficheReglages(){
-  $('lstNotes').innerHTML = listeNotes().map(n => `<div class="item"><span class="${n.fait?'fait':''}">${n.important?'❗ ':''}${esc(n.texte)}</span><button type="button" data-sup="notes/${esc(n.id)}" aria-label="Supprimer la note">🗑️</button></div>`).join('');
+  $('lstNotes').innerHTML = listeNotes().map(n => `<div class="item"><span class="${n.fait?'fait':''}">${estIA(n) ? '✨ Analyse IA : ' + esc(n.texte.split('\n')[0]) : (n.important?'❗ ':'') + esc(n.texte)}</span><button type="button" data-sup="notes/${esc(n.id)}" aria-label="Supprimer la note">🗑️</button></div>`).join('');
   $('lstRdv').innerHTML = listeRdv().map(r => `<div class="item"><span class="${r.fait?'fait':''}"><b>${jourMois(r.date)}${r.heure?' '+esc(r.heure):''}</b> ${esc(r.texte)}</span><button type="button" data-sup="rdv/${esc(r.id)}" aria-label="Supprimer du planning">🗑️</button></div>`).join('');
   $('lstBlocs').innerHTML = Object.entries(BLOCS).map(([k,t]) => `<label class="coche"><input type="checkbox" data-bloc="${k}" ${actif(k)?'checked':''}> ${t}</label>`).join('');
 }
@@ -641,7 +677,7 @@ if (db) {
   abonneControles(); afficheResultats(); affichePlanning(); afficheAstreinte(); afficheNotes(); afficheReglages();
   let vu = false;
   ecoute(db.ref('.info/connected'), '', v => { if (v) vu = true; $('etat').className = v ? 'on' : ''; $('etat').textContent = v ? '● En direct' : vu ? '○ Hors ligne, dernières données affichées' : 'Connexion…'; });
-  ecoute(db.ref(RACINE), 'notes', v => { v = v || {}; perso = {notes:v.notes||{}, rdv:v.rdv||{}, blocs:v.blocs||{}}; appliqueBlocs(); afficheNotes(); affichePlanning(); afficheReglages(); });
+  ecoute(db.ref(RACINE), 'notes', v => { v = v || {}; perso = {notes:v.notes||{}, rdv:v.rdv||{}, blocs:v.blocs||{}}; appliqueBlocs(); afficheIA(); afficheNotes(); affichePlanning(); afficheReglages(); });
   ecoute(db.ref('suivi_quotidien').orderByKey().limitToLast(30), 'resultats', v => { suivi = v || {}; afficheResultats(); afficheControles(); });
   [['astreinte_soir','p33'],['astreinte33_personnes','n33'],['astreinte_soir_40','p40'],['astreinte_soir_40_persons','n40']]
     .forEach(([p,k]) => ecoute(db.ref(p), '', v => { astr[k] = v; afficheAstreinte(); }));
