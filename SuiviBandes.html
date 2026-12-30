@@ -238,6 +238,9 @@ input[type="date"]:focus { border-color: var(--teal); }
 }
 
 .btn-primary { background: var(--navy); color: #fff; }
+.envoi-panneau { display:flex; flex-wrap:wrap; align-items:center; gap:10px; margin:10px 0; line-height:1.4 }
+.envoi-panneau[hidden] { display:none }
+.envoi-panneau .btn { min-height:44px }
 .btn-primary:hover { background: var(--navy2); }
 .btn-today { background: var(--teal); color: #fff; }
 .btn-today:hover { background: var(--teal2); }
@@ -747,7 +750,7 @@ input[type="date"]:focus { border-color: var(--teal); }
 @media print { .card-actions, #alert-history { display:none !important; } }
 
 @media print {
-  header, .upload-zone, .status-bar, .ctrl-bar, .card-hint, .benchmark { display:none !important; }
+  header, .upload-zone, .status-bar, .envoi-panneau, .ctrl-bar, .card-hint, .benchmark { display:none !important; }
   body { background:#fff; }
   main { max-width:100%; padding:0; }
   .bat-card { break-inside: avoid; box-shadow:none; border:1px solid #ccc; }
@@ -891,6 +894,7 @@ input[type="date"]:focus { border-color: var(--teal); }
 
   <!-- Status chips -->
   <div class="status-bar" id="status-bar"></div>
+  <div class="envoi-panneau" id="envoi-panneau" hidden></div>
 
   <!-- Controls -->
   <div class="ctrl-bar" id="ctrl-bar" style="display:none">
@@ -1174,6 +1178,7 @@ async function handleFiles(files) {
 
   const promises = xlsxFiles.map(f => parseExcel(f));
   await Promise.all(promises);
+  proposeEnvoi();
 
   // Après chargement, afficher automatiquement le dernier jour réellement renseigné
   // dans les fichiers, pas le jour courant si les résultats du jour ne sont pas encore saisis.
@@ -1240,12 +1245,14 @@ async function parseExcel(file) {
     if (wb.Sheets['Identité']) {              // fichier mâles (NT2, SG3)
       const m = construireMale(lire, file.name);
       m.fichierDate = file.lastModified; males[m.batiment] = m;
+      deposes[m.batiment.replace(' ', '_')] = { file, buf, sexe:'M', nom:m.batiment, jour:m.serie.at(-1)?.key || '' };
       chip.className = 'chip chip-ok'; chip.textContent = `✓ ${m.batiment} ♂ · ${m.lot || '?'}`;
       return;
     }
     const lu = construireBat(lire, file.name);
     lu.fichierDate = file.lastModified;
     store[lu.batiment] = lu;
+    deposes[lu.batiment] = { file, buf, sexe:'F', nom:lu.batiment, jour:jourBat(lu) || '' };
     const { batiment, lot } = lu;
 
     chip.className = 'chip chip-ok';
@@ -4220,7 +4227,7 @@ function exportFirebaseSnapshotPDF() {
 // ─────────────────────────────────────────────────────
 const CHEMIN_PC = 'suiviBandesFichiers';
 const MODE_PANNEAU = new URLSearchParams(location.search).has('panneau');   // moteur invisible de Panneau.html
-const recusPC = {};
+const recusPC = {}, joursPC = {};
 let premierEnvoiPC = true;
 
 function lireEnvoiPC(e) {
@@ -4241,6 +4248,7 @@ function recoitPC(tout) {
     if (!chip) { chip = document.createElement('div'); chip.id = 'chip-pc-' + cle; bar.appendChild(chip); }
     try {
       const x = lireEnvoiPC(e), dest = e.sexe === 'M' ? males : store, deja = dest[x.batiment];
+      joursPC[cle] = { jour:(e.sexe === 'M' ? x.serie.at(-1)?.key : jourBat(x)) || '', date:x.fichierDate };
       if (deja && deja.fichierDate > x.fichierDate) return;      // un fichier plus récent a été déposé à la main
       dest[x.batiment] = x; change = true;
       chip.className = 'chip chip-ok';
@@ -4297,6 +4305,54 @@ function envoiePanneau(erreur) {
     ...Object.values(males).map(m => ({ bat:m.batiment, date:m.serie.length ? m.serie[m.serie.length - 1].key : null, score:null, alertes:alertesMale(m), resume:resumeMale(m) }))
   ].filter(b => b.date);
   parent.postMessage({ source:'suivibandes', erreur:erreur || null, bats: JSON.parse(JSON.stringify(bats)) }, location.protocol === 'file:' ? '*' : location.origin);
+}
+
+// ─── Fichier déposé à la main : envoi vers les panneaux, pour une ferme sans programme ───
+// Mêmes tableaux et même format que le programme PC. Noms des salariés et observations retirés.
+const deposes = {};
+const ONGLETS_ENVOI = {      // clé : [onglet, dernière colonne, dernière ligne, daté, colonnes jamais envoyées]
+  F: { id:['ID',8,15], nb:['NB ♀',21,400,1], releves:['Relevés',36,400,1], ponte:['Ponte',36,400,1,[23]], theories:['THÉORIES',30,80], report:['Report (NB)',26,80] },
+  M: { id:['Identité',8,30], effectifs:['Effectifs',24,400,1], releves:['Relevés',32,400,1,[13]], production:['Production',42,400,1,[11,15,19,23,27,31,35]] }
+};
+function prepareEnvoi(d) {
+  const wb = XLSX.read(d.buf, { type:'array' }), feuilles = {};
+  const demain = Math.floor(Date.UTC(new Date().getFullYear(), new Date().getMonth(), new Date().getDate()) / 86400000) + 25570;
+  Object.entries(ONGLETS_ENVOI[d.sexe]).forEach(([k, [onglet, col, lig, date, sans = []]]) => {
+    if (!wb.Sheets[onglet]) { if (k === 'theories' || k === 'report') return; throw new Error(`onglet ${onglet} absent`); }
+    let l = sheetRows(wb, onglet).slice(0, lig).map(x => x.slice(0, col + 1).map((v, j) => sans.includes(j) || v === '' || !['number','string'].includes(typeof v) ? null : v));
+    if (date) {
+      const fin = l.findIndex((x, i) => i > 8 && typeof x[2] === 'number' && x[2] > demain);
+      if (fin >= 0) l = l.slice(0, fin);
+      const noms = new Set();
+      l.slice(0, 12).forEach(x => x.forEach((v, j) => { if (typeof v === 'string' && /^\s*(op.rateur|responsable|staff|observation|traitement|&)/i.test(v)) noms.add(j); }));
+      l.forEach((x, i) => { if (i > 10) noms.forEach(j => { if (j < x.length) x[j] = null; }); });
+    }
+    l.forEach(x => { while (x.length && x[x.length - 1] === null) x.pop(); });
+    feuilles[k] = JSON.stringify(l);
+  });
+  return { bat:d.nom.split(' ')[0], sexe:d.sexe, fichier:d.file.name, pc:'dépôt manuel', modifie:new Date(d.file.lastModified).toISOString(), envoye:new Date().toISOString(), feuilles };
+}
+const jourFr = k => k ? k.slice(8) + '/' + k.slice(5, 7) : 'date inconnue';
+// Un fichier plus ancien que ce que la ferme a déjà envoyé ne part jamais
+const dejaAJour = c => { const p = joursPC[c], d = deposes[c]; return !!p && (p.jour > d.jour || (p.jour === d.jour && p.date >= d.file.lastModified)); };
+function proposeEnvoi(message) {
+  const z = document.getElementById('envoi-panneau'), l = Object.keys(deposes).sort(), ok = l.filter(c => !dejaAJour(c)), non = l.filter(dejaAJour);
+  z.hidden = !l.length;
+  z.innerHTML = (ok.length ? `<span>Ces fichiers ne sont visibles que sur cet appareil.</span><button class="btn btn-primary" type="button" onclick="envoieDeposes()">📡 Envoyer au panneau : ${ok.map(c => `${deposes[c].nom} (${jourFr(deposes[c].jour)})`).join(', ')}</button>` : '')
+    + (message ? `<span role="status">${esc(message)}</span>` : non.length ? `<span>${non.map(c => deposes[c].nom).join(', ')} : le panneau est déjà à jour.</span>` : '');
+}
+async function envoieDeposes() {
+  const l = Object.keys(deposes).filter(c => !dejaAJour(c)).sort(), faits = [], rates = [];
+  document.querySelectorAll('#envoi-panneau button').forEach(b => { b.disabled = true; b.textContent = '⏳ Envoi en cours…'; });
+  for (const c of l) {
+    const d = deposes[c];
+    try {
+      await initFirebaseAFR().ref(CHEMIN_PC + '/' + c).set(prepareEnvoi(d));
+      faits.push(d.nom); delete deposes[c];
+    } catch (e) { console.error(c, e); rates.push(`${d.nom} (${e.message})`); }
+  }
+  proposeEnvoi((faits.length ? `✅ Envoyé au panneau : ${faits.join(', ')}. ` : '') + (rates.length ? `❌ Pas envoyé : ${rates.join(', ')}` : ''));
+  document.getElementById('envoi-panneau').hidden = false;
 }
 
 window.addEventListener('DOMContentLoaded', () => {
