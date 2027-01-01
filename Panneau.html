@@ -138,6 +138,12 @@ body.ferme .col.g:not(.soir) #c-suivi>h2{display:none}
   .avecIA .duo h2{white-space:nowrap}.avecIA .duo h2 span{display:none}.avecIA .duo h2 .plus{margin-left:auto}
   .avecIA .duo .note{min-height:0;padding:.3em 0}.avecIA .duo .rdv{flex-wrap:wrap;gap:0 .65em}.avecIA .duo .rdv time{width:auto}.avecIA .duo .rdv span{flex:1 0 100%;padding-left:1.85em}
 }
+#c-ia h2 b{font-weight:600}
+.iaLigne{display:flex;gap:1em;flex:1;min-height:0}.iaLigne .corps{min-width:0}
+#iaQR{flex:none;align-self:flex-start;width:6.4em;text-align:center;color:var(--violet);font-weight:600;font-size:.95em;line-height:1.15;text-decoration:none}
+#iaQR svg{display:block;width:100%;background:#fff;border-radius:.3em;margin:0 auto .2em}
+.ptq{display:flex;gap:.55em;width:100%;text-align:left;background:none;border:0;border-bottom:1px solid var(--trait);padding:.3em 0;cursor:pointer;line-height:1.28}
+.ptq b{flex:none}.ptq span{min-width:0;overflow-wrap:anywhere}.ptq strong{font-weight:600}.pts+p{margin-top:.25em}
 #ia p{padding:.16em 0;line-height:1.3;overflow-wrap:anywhere}#ia b{font-weight:700;color:var(--violet)}
 .bats{display:grid;gap:.5em;margin-bottom:.5em}.bats:last-child{margin:0}
 .b4{grid-template-columns:repeat(4,minmax(0,1fr))}.b3{grid-template-columns:repeat(3,minmax(0,1fr))}
@@ -197,6 +203,7 @@ td small{font-weight:500;color:var(--doux);font-size:.72em}
   .col.d{border-top:1px solid var(--trait);padding-top:.9em}
 }
 @media (max-width:760px){
+  #iaQR{display:none}.ptq{min-height:44px;align-items:center}
   body{font-size:15px}
   .bande .milieu,.bande.seule .milieu{grid-template-columns:6.4em minmax(0,1fr)}.leg{flex-wrap:wrap;gap:0 .6em}.cles .m i{display:block;line-height:1}.cles .m small{font-size:.78em}.cles{gap:0 .3em}
   .b4,.b3{grid-template-columns:repeat(2,minmax(0,1fr))}td i{min-width:0;padding:.1em .35em}
@@ -207,11 +214,11 @@ td small{font-weight:500;color:var(--doux);font-size:.72em}
 }
 
 /* ───────── RÉGLAGES ───────── */
-#reglages{min-height:100vh;background:var(--nuit0);font-size:16px;padding-bottom:calc(30px + env(safe-area-inset-bottom))}
-#reglages form{scroll-margin-top:80px}
-#reglages header{background:var(--nuit1);padding:calc(12px + env(safe-area-inset-top)) 16px 12px;display:flex;align-items:center;gap:12px;position:sticky;top:0;z-index:2}
-#reglages header b{font-size:18px}
-#reglages header button{margin-left:auto;background:var(--jaune);color:#2b1c00;border:0;border-radius:12px 4px 12px 4px;padding:0 14px;min-height:44px;font-weight:700;cursor:pointer}
+.page{min-height:100vh;background:var(--nuit0);font-size:16px;padding-bottom:calc(30px + env(safe-area-inset-bottom))}
+.page form{scroll-margin-top:80px}
+.page header{background:var(--nuit1);padding:calc(12px + env(safe-area-inset-top)) 16px 12px;display:flex;align-items:center;gap:12px;position:sticky;top:0;z-index:2}
+.page header b{font-size:18px}
+.page header button{margin-left:auto;background:var(--jaune);color:#2b1c00;border:0;border-radius:12px 4px 12px 4px;padding:0 14px;min-height:44px;font-weight:700;cursor:pointer}
 .bloc{max-width:640px;margin:14px auto 0;background:var(--fond);border:1px solid var(--trait);border-radius:18px 6px 18px 6px;padding:14px 16px}
 .bloc h3{font-size:17px;margin-bottom:10px}
 .bloc input[type=text],.bloc input[type=date],.bloc input[type=time],.bloc textarea{width:100%;background:var(--carte);border:1px solid rgba(157,186,203,.45);border-radius:9px;padding:10px 12px;font-size:16px;min-height:46px}
@@ -229,6 +236,22 @@ td small{font-weight:500;color:var(--doux);font-size:.72em}
 .aide{font-size:14px;color:var(--doux);margin-top:8px}
 #msg{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:var(--texte);color:var(--nuit0);border-radius:10px;padding:11px 18px;font-size:16px;font-weight:600;z-index:9;max-width:90vw}
 #msg.err{background:var(--rouge)}
+/* Carnet : échanges entre l'IA et la ferme */
+.pt-tete{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap}.pt-tete b{font-size:20px}.pt-tete span{font-size:17px;font-weight:600}
+.et{font-style:normal;font-weight:600;font-size:.86em;white-space:nowrap}.pt-tete .et{margin-left:auto;font-size:15px}
+.fil{margin:10px 0}.fil p{border-radius:14px;padding:9px 13px;margin-top:8px;overflow-wrap:anywhere;white-space:pre-wrap}
+.fil .ia{background:var(--carte);border-bottom-left-radius:4px;margin-right:9%}.fil .ferme{background:var(--vertF);border-bottom-right-radius:4px;margin-left:9%}
+.fil small{display:block;color:var(--doux);font-size:13px}
+.choix{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:12px 0 10px}
+.choix button{min-height:52px;border:1px solid rgba(157,186,203,.45);border-radius:12px;background:var(--carte);font-weight:600;cursor:pointer;padding:6px 8px;line-height:1.2}
+.choix button[aria-pressed=true]{background:var(--jaune);border-color:var(--jaune);color:#2b1c00}
+.bloc select{width:100%;background:var(--carte);border:1px solid rgba(157,186,203,.45);border-radius:9px;padding:10px 12px;font:inherit;color:inherit;min-height:46px;margin-bottom:10px}
+.bloc .prim{width:100%;margin-top:10px}.rang .prim{width:auto;margin-top:0}
+.bloc summary{cursor:pointer;min-height:44px;display:flex;align-items:center;font-weight:600}
+.bloc table{font-size:15px}
+#iaTexte{white-space:pre-wrap;overflow-wrap:anywhere;font:inherit;font-size:15px}
+#pageIA .bloc{max-width:960px}#iaSaisie{min-height:190px!important}
+#iaRetour{white-space:pre-wrap;margin-top:10px;font-weight:600}
 :focus-visible{outline:3px solid var(--eau);outline-offset:2px}
 </style>
 </head>
@@ -251,7 +274,7 @@ td small{font-weight:500;color:var(--doux);font-size:.72em}
     </div>
     <div class="col d">
       <section class="carte" id="c-bandes"><h2><svg class="ic" aria-hidden="true"><use href="#i-oeil"/></svg>À surveiller <span id="nbDet"></span></h2><div class="corps" id="bandes"><div class="vide">Chargement…</div></div></section>
-      <section class="carte" id="c-ia" hidden><h2><svg class="ic" aria-hidden="true"><use href="#i-ia"/></svg>Analyse IA <span id="iaDu"></span></h2><div class="corps" id="ia"></div></section>
+      <section class="carte" id="c-ia" hidden><h2><svg class="ic" aria-hidden="true"><use href="#i-ia"/></svg><b id="iaTitre">Analyse IA</b> <span id="iaDu"></span></h2><div class="iaLigne"><div class="corps" id="ia"></div><a id="iaQR" href="#carnet" hidden></a></div></section>
       <div class="duo"><section class="carte" id="c-notes"><h2><svg class="ic" aria-hidden="true"><use href="#i-note"/></svg>Pense-bête <span id="nbNotes"></span><button class="plus" data-vers="noteTxt" aria-label="Ajouter une note">＋</button></h2><div class="corps" id="notes"></div></section>
       <section class="carte" id="c-planning"><h2><svg class="ic" aria-hidden="true"><use href="#i-cal"/></svg>Planning <span id="nbRdv"></span><button class="plus" data-vers="rdvTxt" aria-label="Ajouter une tâche au planning">＋</button></h2><div class="corps" id="planning"></div></section></div>
     </div>
@@ -259,7 +282,7 @@ td small{font-weight:500;color:var(--doux);font-size:.72em}
   <div id="sig" hidden></div>
 </div>
 
-<div id="reglages" hidden>
+<div id="reglages" class="page" hidden>
   <header><b id="titreReg">Réglages du panneau</b><button id="btnVoir">Voir le panneau</button></header>
   <form class="bloc" id="fNote">
     <h3>📝 Ajouter au pense-bête</h3>
@@ -279,11 +302,27 @@ td small{font-weight:500;color:var(--doux);font-size:.72em}
     <div id="lstBlocs"></div>
     <p class="aide">Les changements apparaissent aussitôt sur tous les écrans qui affichent ce panneau.</p>
   </div>
+  <div class="bloc">
+    <h3>✨ Carnet IA</h3>
+    <div class="liens" id="liensIA"></div>
+    <p class="aide">L'IA pose ses questions dans le carnet, la ferme y répond, et l'IA en tient compte à l'analyse suivante.</p>
+  </div>
   <div class="bloc" id="blocFermes">
     <h3>🖥️ Autres panneaux</h3>
     <div class="liens" id="liensFermes"></div>
     <p class="aide">Chaque ferme a son pense-bête, son planning et ses blocs, séparés du panneau général.</p>
   </div>
+</div>
+<div id="carnet" class="page" hidden>
+  <header><b id="titreCarnet">Carnet</b><button class="versPanneau">Voir le panneau</button></header>
+  <div id="zoneCarnet"></div>
+</div>
+<div id="pageIA" class="page" hidden>
+  <header><b id="titreIA">Page de l'IA</b><button class="versPanneau">Voir le panneau</button></header>
+  <div class="bloc"><pre id="iaTexte">Chargement…</pre></div>
+  <form class="bloc" id="fIA"><h3>Analyse du jour à publier</h3>
+    <textarea id="iaSaisie" aria-label="Analyse du jour" placeholder="Une ligne par élément : NOUVEAU, RELANCE, SUITE, CLOS ou INFO"></textarea>
+    <button class="prim">Vérifier et publier</button><div id="iaRetour" role="status"></div></form>
 </div>
 <div id="msg" role="status" hidden></div>
 
@@ -301,7 +340,7 @@ const FIREBASE_CONFIG = {
 // Panneau.html = panneau général. Panneau.html?ferme=SG (ou NT, NV, ST, VS) = panneau d'une ferme,
 // avec son propre pense-bête, son planning et ses blocs, réglables par ⚙️ ou Panneau.html?ferme=SG#reglages.
 const FERME = ((new URLSearchParams(location.search).get('ferme') || '').toUpperCase().match(/^(NT|NV|SG|ST|VS)$/) || [])[1] || '';
-const RACINE = 'panneau_afr' + (FERME ? '/fermes/' + FERME : '');   // seul chemin où cette page écrit
+const RACINE = 'panneau_afr' + (FERME ? '/fermes/' + FERME : '');   // avec panneau_afr/fermes/… pour le carnet, seuls chemins où cette page écrit
 const NUIT = [22, 6];                       // affichage sombre de 22 h à 6 h
 
 // ── Outils ───────────────────────────────────────────────
@@ -496,7 +535,7 @@ function lanceMoteur(actif){
 }
 addEventListener('message', e => {
   if (!moteur || e.source !== moteur.contentWindow || !e.data || e.data.source !== 'suivibandes') return;
-  bandes = e.data; afficheBandes(); afficheSuivi(); afficheResultats();
+  bandes = e.data; affichePageIA(); afficheBandes(); afficheSuivi(); afficheResultats();
 });
 
 // ── Résultats des fermes ─────────────────────────────────
@@ -566,7 +605,7 @@ async function majSemence(){
 }
 
 // ── Planning personnel ───────────────────────────────────
-let perso = { notes:{}, rdv:{}, blocs:{} };
+let perso = { notes:{}, rdv:{}, blocs:{} }, persoPret = false;
 const recent = x => !x.fait || x.fait > Date.now() - 12*3600e3;      // une ligne cochée reste visible 12 h
 const listeRdv = () => Object.entries(perso.rdv || {}).map(([id,r]) => ({id,...r}))
   .sort((a,b) => (!!a.fait - !!b.fait) || (a.date+(a.heure||'')).localeCompare(b.date+(b.heure||'')));
@@ -584,23 +623,194 @@ function affichePlanning(){
 const estIA = n => /^\s*(dot|analyse ia)\b[^\n]*\d{1,2}\/\d{1,2}/i.test(n.texte || '');
 const derniereIA = () => Object.values(perso.notes || {}).filter(estIA).sort((a,b) => (b.ts||0)-(a.ts||0))[0];
 function afficheIA(){
-  const n = derniereIA(); if (!n) { $('ia').innerHTML = ''; return ajusteIA(); }
-  const d = new Date(n.ts || 0), k = cle(d), h = d.toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit'});
-  $('iaDu').textContent = !n.ts ? '' : k === cle(decale(0)) ? `aujourd'hui à ${h}` : k === cle(decale(-1)) ? `hier à ${h}` : `du ${jourMois(k)}`;
-  const l = n.texte.trim().split('\n'), titre = l[0].match(/^[^•]*/)[0];
-  const reste = (l[0].slice(titre.length) + '\n' + l.slice(1).join('\n')).split('\n').map(x => x.trim()).filter(Boolean);
-  $('ia').innerHTML = (reste.length ? reste : [titre]).map(x => { const t = x.replace(/^[•*–-]\s*/, ''), m = t.match(/^([^:.]{2,24}?)\s*:\s+(.+)$/);
+  const n = derniereIA(), pts = ptsPanneau();
+  $('iaTitre').textContent = FERME || n ? 'Analyse IA' : 'Sans réponse depuis 2 jours';
+  $('iaDu').textContent = n && n.ts ? quandTs(n.ts) : '';
+  let reste = [];
+  if (n) { const l = n.texte.trim().split('\n'), titre = l[0].match(/^[^•]*/)[0];
+    reste = (l[0].slice(titre.length) + '\n' + l.slice(1).join('\n')).split('\n').map(x => x.trim()).filter(Boolean); if (!reste.length) reste = [titre]; }
+  $('ia').innerHTML = (pts.length ? '<div class="pts">' + pts.map(p => { const e = etatPt(p);
+      return `<button class="ptq" data-pt="${esc(p.id)}"><b>${esc(p.bat)}</b><span><strong>${esc(p.sujet)}</strong>${e.attend ? ' : ' + esc(e.q.texte) : ''} <em class="et ${e.c}">${esc(e.t)}</em></span></button>`; }).join('') + '</div>' : '')
+    + reste.map(x => { const t = x.replace(/^[•*–-]\s*/, ''), m = t.match(/^([^:.]{2,24}?)\s*:\s+(.+)$/);
     return `<p>${m ? `<b>${esc(m[1])} :</b> ${esc(m[2])}` : esc(t)}</p>`; }).join('');
+  const q = $('iaQR'); q.hidden = !FERME || !pts.length;
+  if (!q.hidden && !q.innerHTML) q.innerHTML = `<svg viewBox="-3 -3 35 35" role="img" aria-label="QR code du carnet" shape-rendering="crispEdges"><path d="${QRS[FERME]}" fill="#000"/></svg>Répondre`;
   ajusteIA();
 }
 // Réduit les lettres de « À surveiller » et « Analyse IA » jusqu'à ce que tout tienne sans défiler
 function ajusteIA(){
+  const qr = $('iaQR').querySelector('svg');       // QR code : un nombre entier de pixels par carré, sinon les téléphones le lisent mal
+  if (qr && !$('iaQR').hidden && $('iaQR').clientWidth) { const r = window.devicePixelRatio || 1, c = Math.max(3, Math.round($('iaQR').clientWidth * r / 35)) * 35 / r; qr.style.width = qr.style.height = c + 'px'; }
   const z = [$('ia'), $('bandes')], ici = !$('c-ia').hidden;
   document.querySelector('.col.d').classList.toggle('avecIA', ici);
   for (let t = 1; t >= .6; t -= .03) { z.forEach(e => e.style.fontSize = ici ? t + 'em' : ''); if (!ici || z.every(e => e.scrollHeight <= e.clientHeight + 1)) break; }
 }
 addEventListener('resize', () => ajusteIA());
 if (document.fonts) document.fonts.ready.then(() => ajusteIA());
+
+// ── Carnet : l'IA demande, la ferme répond, l'IA vérifie ──
+// panneau_afr/fermes/{ferme}/carnet/p12 = { n, bat, sujet, etat:'ouvert'|'clos', cree, clos, bilan, fil:{…} }
+// fil : { de:'ia'|'ferme', texte, ts, q (l'IA attend une réponse), statut (réponse de la ferme) }
+// panneau_afr/fermes/{ferme}/infos = ce que la ferme signale d'elle-même à l'IA. Aucun nom de salarié n'est enregistré.
+const BATS = {SG:['SG1','SG2','SG3'], NT:['NT1','NT2'], NV:['NV1','NV2'], ST:['ST1','ST2','ST3'], VS:['VS']};
+const STATUTS = {ras:'Vérifié, rien à signaler', probleme:'Problème trouvé', corrige:'Corrigé', pastemps:'Pas eu le temps'};
+const DELAI = 48*3600e3;                                             // sans réponse au-delà : le point remonte sur le panneau général
+const QRS = {SG:'M0 0h7v1h-7zM12 0h1v1h-1zM16 0h1v1h-1zM20 0h1v1h-1zM22 0h7v1h-7zM0 1h1v1h-1zM6 1h1v1h-1zM8 1h1v1h-1zM10 1h1v1h-1zM12 1h1v1h-1zM14 1h2v1h-2zM18 1h1v1h-1zM20 1h1v1h-1zM22 1h1v1h-1zM28 1h1v1h-1zM0 2h1v1h-1zM2 2h3v1h-3zM6 2h1v1h-1zM14 2h1v1h-1zM16 2h1v1h-1zM18 2h3v1h-3zM22 2h1v1h-1zM24 2h3v1h-3zM28 2h1v1h-1zM0 3h1v1h-1zM2 3h3v1h-3zM6 3h1v1h-1zM8 3h3v1h-3zM13 3h3v1h-3zM17 3h1v1h-1zM19 3h1v1h-1zM22 3h1v1h-1zM24 3h3v1h-3zM28 3h1v1h-1zM0 4h1v1h-1zM2 4h3v1h-3zM6 4h1v1h-1zM9 4h1v1h-1zM11 4h1v1h-1zM14 4h1v1h-1zM16 4h1v1h-1zM18 4h2v1h-2zM22 4h1v1h-1zM24 4h3v1h-3zM28 4h1v1h-1zM0 5h1v1h-1zM6 5h1v1h-1zM8 5h2v1h-2zM13 5h1v1h-1zM15 5h2v1h-2zM18 5h1v1h-1zM22 5h1v1h-1zM28 5h1v1h-1zM0 6h7v1h-7zM8 6h1v1h-1zM10 6h1v1h-1zM12 6h1v1h-1zM14 6h1v1h-1zM16 6h1v1h-1zM18 6h1v1h-1zM20 6h1v1h-1zM22 6h7v1h-7zM9 7h2v1h-2zM16 7h1v1h-1zM19 7h1v1h-1zM0 8h5v1h-5zM6 8h4v1h-4zM12 8h3v1h-3zM16 8h2v1h-2zM20 8h2v1h-2zM23 8h1v1h-1zM25 8h1v1h-1zM27 8h1v1h-1zM0 9h3v1h-3zM4 9h2v1h-2zM10 9h2v1h-2zM13 9h1v1h-1zM17 9h8v1h-8zM28 9h1v1h-1zM0 10h1v1h-1zM2 10h1v1h-1zM4 10h1v1h-1zM6 10h3v1h-3zM10 10h1v1h-1zM12 10h1v1h-1zM14 10h2v1h-2zM17 10h1v1h-1zM22 10h3v1h-3zM0 11h1v1h-1zM3 11h1v1h-1zM7 11h1v1h-1zM11 11h1v1h-1zM14 11h3v1h-3zM18 11h4v1h-4zM23 11h3v1h-3zM27 11h1v1h-1zM4 12h3v1h-3zM9 12h6v1h-6zM17 12h1v1h-1zM25 12h2v1h-2zM0 13h1v1h-1zM4 13h1v1h-1zM8 13h1v1h-1zM11 13h1v1h-1zM16 13h9v1h-9zM28 13h1v1h-1zM2 14h1v1h-1zM4 14h1v1h-1zM6 14h1v1h-1zM8 14h1v1h-1zM12 14h1v1h-1zM14 14h4v1h-4zM25 14h2v1h-2zM1 15h2v1h-2zM5 15h1v1h-1zM10 15h3v1h-3zM14 15h3v1h-3zM18 15h3v1h-3zM24 15h1v1h-1zM27 15h1v1h-1zM0 16h3v1h-3zM6 16h4v1h-4zM13 16h1v1h-1zM17 16h1v1h-1zM19 16h1v1h-1zM23 16h1v1h-1zM25 16h2v1h-2zM0 17h5v1h-5zM9 17h3v1h-3zM13 17h2v1h-2zM16 17h1v1h-1zM18 17h2v1h-2zM22 17h3v1h-3zM26 17h1v1h-1zM28 17h1v1h-1zM0 18h1v1h-1zM3 18h1v1h-1zM6 18h5v1h-5zM14 18h2v1h-2zM20 18h1v1h-1zM26 18h1v1h-1zM0 19h1v1h-1zM2 19h4v1h-4zM7 19h3v1h-3zM12 19h1v1h-1zM14 19h3v1h-3zM20 19h5v1h-5zM27 19h1v1h-1zM0 20h1v1h-1zM3 20h2v1h-2zM6 20h1v1h-1zM9 20h2v1h-2zM12 20h1v1h-1zM14 20h4v1h-4zM20 20h5v1h-5zM26 20h3v1h-3zM8 21h1v1h-1zM11 21h1v1h-1zM14 21h1v1h-1zM16 21h1v1h-1zM18 21h1v1h-1zM20 21h1v1h-1zM24 21h5v1h-5zM0 22h7v1h-7zM8 22h2v1h-2zM13 22h1v1h-1zM15 22h1v1h-1zM18 22h3v1h-3zM22 22h1v1h-1zM24 22h3v1h-3zM0 23h1v1h-1zM6 23h1v1h-1zM9 23h4v1h-4zM14 23h2v1h-2zM19 23h2v1h-2zM24 23h1v1h-1zM27 23h2v1h-2zM0 24h1v1h-1zM2 24h3v1h-3zM6 24h1v1h-1zM8 24h2v1h-2zM12 24h1v1h-1zM14 24h1v1h-1zM17 24h1v1h-1zM20 24h5v1h-5zM26 24h2v1h-2zM0 25h1v1h-1zM2 25h3v1h-3zM6 25h1v1h-1zM8 25h2v1h-2zM11 25h1v1h-1zM16 25h1v1h-1zM19 25h2v1h-2zM25 25h2v1h-2zM28 25h1v1h-1zM0 26h1v1h-1zM2 26h3v1h-3zM6 26h1v1h-1zM8 26h1v1h-1zM13 26h3v1h-3zM19 26h1v1h-1zM21 26h7v1h-7zM0 27h1v1h-1zM6 27h1v1h-1zM8 27h1v1h-1zM10 27h3v1h-3zM14 27h1v1h-1zM16 27h1v1h-1zM20 27h2v1h-2zM23 27h3v1h-3zM27 27h1v1h-1zM0 28h7v1h-7zM8 28h1v1h-1zM10 28h1v1h-1zM12 28h2v1h-2zM17 28h3v1h-3zM24 28h1v1h-1zM26 28h1v1h-1z',NT:'M0 0h7v1h-7zM12 0h1v1h-1zM16 0h1v1h-1zM20 0h1v1h-1zM22 0h7v1h-7zM0 1h1v1h-1zM6 1h1v1h-1zM8 1h1v1h-1zM10 1h1v1h-1zM12 1h1v1h-1zM14 1h2v1h-2zM18 1h1v1h-1zM20 1h1v1h-1zM22 1h1v1h-1zM28 1h1v1h-1zM0 2h1v1h-1zM2 2h3v1h-3zM6 2h1v1h-1zM14 2h1v1h-1zM16 2h1v1h-1zM18 2h3v1h-3zM22 2h1v1h-1zM24 2h3v1h-3zM28 2h1v1h-1zM0 3h1v1h-1zM2 3h3v1h-3zM6 3h1v1h-1zM8 3h3v1h-3zM13 3h3v1h-3zM17 3h1v1h-1zM19 3h1v1h-1zM22 3h1v1h-1zM24 3h3v1h-3zM28 3h1v1h-1zM0 4h1v1h-1zM2 4h3v1h-3zM6 4h1v1h-1zM9 4h1v1h-1zM11 4h1v1h-1zM14 4h1v1h-1zM16 4h1v1h-1zM18 4h2v1h-2zM22 4h1v1h-1zM24 4h3v1h-3zM28 4h1v1h-1zM0 5h1v1h-1zM6 5h1v1h-1zM8 5h2v1h-2zM13 5h1v1h-1zM15 5h2v1h-2zM18 5h1v1h-1zM22 5h1v1h-1zM28 5h1v1h-1zM0 6h7v1h-7zM8 6h1v1h-1zM10 6h1v1h-1zM12 6h1v1h-1zM14 6h1v1h-1zM16 6h1v1h-1zM18 6h1v1h-1zM20 6h1v1h-1zM22 6h7v1h-7zM9 7h2v1h-2zM16 7h1v1h-1zM19 7h1v1h-1zM0 8h5v1h-5zM6 8h4v1h-4zM12 8h3v1h-3zM16 8h2v1h-2zM20 8h2v1h-2zM23 8h1v1h-1zM25 8h1v1h-1zM27 8h1v1h-1zM3 9h1v1h-1zM10 9h2v1h-2zM13 9h1v1h-1zM17 9h8v1h-8zM28 9h1v1h-1zM2 10h1v1h-1zM5 10h2v1h-2zM10 10h1v1h-1zM12 10h1v1h-1zM14 10h2v1h-2zM17 10h1v1h-1zM22 10h3v1h-3zM1 11h2v1h-2zM7 11h1v1h-1zM11 11h1v1h-1zM14 11h3v1h-3zM18 11h4v1h-4zM23 11h3v1h-3zM27 11h1v1h-1zM0 12h3v1h-3zM6 12h1v1h-1zM9 12h6v1h-6zM17 12h1v1h-1zM25 12h2v1h-2zM0 13h3v1h-3zM4 13h1v1h-1zM7 13h1v1h-1zM9 13h1v1h-1zM11 13h1v1h-1zM16 13h9v1h-9zM28 13h1v1h-1zM4 14h3v1h-3zM9 14h1v1h-1zM12 14h1v1h-1zM14 14h4v1h-4zM25 14h2v1h-2zM1 15h1v1h-1zM7 15h2v1h-2zM11 15h2v1h-2zM14 15h3v1h-3zM18 15h3v1h-3zM24 15h1v1h-1zM27 15h1v1h-1zM0 16h1v1h-1zM6 16h2v1h-2zM9 16h1v1h-1zM13 16h1v1h-1zM17 16h1v1h-1zM19 16h1v1h-1zM23 16h1v1h-1zM25 16h2v1h-2zM0 17h2v1h-2zM8 17h4v1h-4zM13 17h2v1h-2zM16 17h1v1h-1zM18 17h2v1h-2zM22 17h3v1h-3zM26 17h1v1h-1zM28 17h1v1h-1zM0 18h1v1h-1zM3 18h2v1h-2zM6 18h3v1h-3zM14 18h2v1h-2zM20 18h1v1h-1zM26 18h1v1h-1zM0 19h1v1h-1zM3 19h2v1h-2zM7 19h1v1h-1zM9 19h1v1h-1zM12 19h1v1h-1zM14 19h3v1h-3zM20 19h5v1h-5zM27 19h1v1h-1zM0 20h1v1h-1zM2 20h2v1h-2zM6 20h1v1h-1zM8 20h1v1h-1zM12 20h1v1h-1zM14 20h4v1h-4zM20 20h5v1h-5zM26 20h3v1h-3zM8 21h1v1h-1zM10 21h2v1h-2zM13 21h1v1h-1zM16 21h1v1h-1zM18 21h1v1h-1zM20 21h1v1h-1zM24 21h5v1h-5zM0 22h7v1h-7zM8 22h2v1h-2zM13 22h3v1h-3zM18 22h3v1h-3zM22 22h1v1h-1zM24 22h3v1h-3zM0 23h1v1h-1zM6 23h1v1h-1zM9 23h4v1h-4zM15 23h1v1h-1zM19 23h2v1h-2zM24 23h1v1h-1zM27 23h2v1h-2zM0 24h1v1h-1zM2 24h3v1h-3zM6 24h1v1h-1zM8 24h3v1h-3zM12 24h1v1h-1zM14 24h1v1h-1zM17 24h1v1h-1zM20 24h5v1h-5zM26 24h2v1h-2zM0 25h1v1h-1zM2 25h3v1h-3zM6 25h1v1h-1zM8 25h2v1h-2zM11 25h1v1h-1zM14 25h1v1h-1zM16 25h1v1h-1zM19 25h2v1h-2zM25 25h2v1h-2zM28 25h1v1h-1zM0 26h1v1h-1zM2 26h3v1h-3zM6 26h1v1h-1zM8 26h1v1h-1zM10 26h1v1h-1zM14 26h2v1h-2zM19 26h1v1h-1zM21 26h7v1h-7zM0 27h1v1h-1zM6 27h1v1h-1zM8 27h5v1h-5zM16 27h1v1h-1zM20 27h2v1h-2zM23 27h3v1h-3zM27 27h1v1h-1zM0 28h7v1h-7zM8 28h1v1h-1zM12 28h2v1h-2zM17 28h3v1h-3zM24 28h1v1h-1zM26 28h1v1h-1z',NV:'M0 0h7v1h-7zM12 0h1v1h-1zM16 0h1v1h-1zM20 0h1v1h-1zM22 0h7v1h-7zM0 1h1v1h-1zM6 1h1v1h-1zM8 1h1v1h-1zM10 1h1v1h-1zM12 1h1v1h-1zM14 1h2v1h-2zM18 1h1v1h-1zM20 1h1v1h-1zM22 1h1v1h-1zM28 1h1v1h-1zM0 2h1v1h-1zM2 2h3v1h-3zM6 2h1v1h-1zM14 2h1v1h-1zM16 2h1v1h-1zM18 2h3v1h-3zM22 2h1v1h-1zM24 2h3v1h-3zM28 2h1v1h-1zM0 3h1v1h-1zM2 3h3v1h-3zM6 3h1v1h-1zM8 3h3v1h-3zM13 3h3v1h-3zM17 3h1v1h-1zM19 3h1v1h-1zM22 3h1v1h-1zM24 3h3v1h-3zM28 3h1v1h-1zM0 4h1v1h-1zM2 4h3v1h-3zM6 4h1v1h-1zM9 4h1v1h-1zM11 4h1v1h-1zM14 4h1v1h-1zM16 4h1v1h-1zM18 4h2v1h-2zM22 4h1v1h-1zM24 4h3v1h-3zM28 4h1v1h-1zM0 5h1v1h-1zM6 5h1v1h-1zM8 5h2v1h-2zM13 5h1v1h-1zM15 5h2v1h-2zM18 5h1v1h-1zM22 5h1v1h-1zM28 5h1v1h-1zM0 6h7v1h-7zM8 6h1v1h-1zM10 6h1v1h-1zM12 6h1v1h-1zM14 6h1v1h-1zM16 6h1v1h-1zM18 6h1v1h-1zM20 6h1v1h-1zM22 6h7v1h-7zM9 7h2v1h-2zM16 7h1v1h-1zM19 7h1v1h-1zM0 8h5v1h-5zM6 8h4v1h-4zM12 8h3v1h-3zM16 8h2v1h-2zM20 8h2v1h-2zM23 8h1v1h-1zM25 8h1v1h-1zM27 8h1v1h-1zM0 9h1v1h-1zM10 9h2v1h-2zM13 9h1v1h-1zM17 9h8v1h-8zM28 9h1v1h-1zM1 10h1v1h-1zM4 10h1v1h-1zM6 10h1v1h-1zM10 10h1v1h-1zM12 10h1v1h-1zM14 10h2v1h-2zM17 10h1v1h-1zM22 10h3v1h-3zM0 11h1v1h-1zM2 11h2v1h-2zM8 11h1v1h-1zM11 11h1v1h-1zM14 11h3v1h-3zM18 11h4v1h-4zM23 11h3v1h-3zM27 11h1v1h-1zM1 12h14v1h-14zM17 12h1v1h-1zM25 12h2v1h-2zM3 13h2v1h-2zM7 13h1v1h-1zM11 13h1v1h-1zM16 13h9v1h-9zM28 13h1v1h-1zM0 14h2v1h-2zM3 14h1v1h-1zM5 14h2v1h-2zM12 14h1v1h-1zM14 14h4v1h-4zM25 14h2v1h-2zM0 15h2v1h-2zM5 15h1v1h-1zM7 15h1v1h-1zM9 15h1v1h-1zM11 15h2v1h-2zM14 15h3v1h-3zM18 15h3v1h-3zM24 15h1v1h-1zM27 15h1v1h-1zM0 16h1v1h-1zM2 16h3v1h-3zM6 16h2v1h-2zM13 16h1v1h-1zM17 16h1v1h-1zM19 16h1v1h-1zM23 16h1v1h-1zM25 16h2v1h-2zM0 17h1v1h-1zM3 17h1v1h-1zM7 17h1v1h-1zM10 17h2v1h-2zM13 17h2v1h-2zM16 17h1v1h-1zM18 17h2v1h-2zM22 17h3v1h-3zM26 17h1v1h-1zM28 17h1v1h-1zM0 18h1v1h-1zM2 18h1v1h-1zM6 18h5v1h-5zM14 18h2v1h-2zM20 18h1v1h-1zM26 18h1v1h-1zM0 19h1v1h-1zM2 19h2v1h-2zM8 19h1v1h-1zM10 19h1v1h-1zM12 19h1v1h-1zM14 19h3v1h-3zM20 19h5v1h-5zM27 19h1v1h-1zM0 20h1v1h-1zM2 20h1v1h-1zM4 20h4v1h-4zM12 20h1v1h-1zM14 20h4v1h-4zM20 20h5v1h-5zM26 20h3v1h-3zM8 21h2v1h-2zM11 21h1v1h-1zM13 21h1v1h-1zM16 21h1v1h-1zM18 21h1v1h-1zM20 21h1v1h-1zM24 21h5v1h-5zM0 22h7v1h-7zM8 22h2v1h-2zM13 22h3v1h-3zM18 22h3v1h-3zM22 22h1v1h-1zM24 22h3v1h-3zM0 23h1v1h-1zM6 23h1v1h-1zM9 23h1v1h-1zM11 23h2v1h-2zM15 23h1v1h-1zM19 23h2v1h-2zM24 23h1v1h-1zM27 23h2v1h-2zM0 24h1v1h-1zM2 24h3v1h-3zM6 24h1v1h-1zM8 24h2v1h-2zM12 24h1v1h-1zM14 24h1v1h-1zM17 24h1v1h-1zM20 24h5v1h-5zM26 24h2v1h-2zM0 25h1v1h-1zM2 25h3v1h-3zM6 25h1v1h-1zM8 25h2v1h-2zM11 25h1v1h-1zM14 25h1v1h-1zM16 25h1v1h-1zM19 25h2v1h-2zM25 25h2v1h-2zM28 25h1v1h-1zM0 26h1v1h-1zM2 26h3v1h-3zM6 26h1v1h-1zM8 26h1v1h-1zM10 26h1v1h-1zM13 26h3v1h-3zM19 26h1v1h-1zM21 26h7v1h-7zM0 27h1v1h-1zM6 27h1v1h-1zM8 27h1v1h-1zM10 27h3v1h-3zM16 27h1v1h-1zM20 27h2v1h-2zM23 27h3v1h-3zM27 27h1v1h-1zM0 28h7v1h-7zM8 28h3v1h-3zM12 28h2v1h-2zM17 28h3v1h-3zM24 28h1v1h-1zM26 28h1v1h-1z',ST:'M0 0h7v1h-7zM12 0h1v1h-1zM16 0h1v1h-1zM20 0h1v1h-1zM22 0h7v1h-7zM0 1h1v1h-1zM6 1h1v1h-1zM8 1h1v1h-1zM10 1h1v1h-1zM12 1h1v1h-1zM14 1h2v1h-2zM18 1h1v1h-1zM20 1h1v1h-1zM22 1h1v1h-1zM28 1h1v1h-1zM0 2h1v1h-1zM2 2h3v1h-3zM6 2h1v1h-1zM14 2h1v1h-1zM16 2h1v1h-1zM18 2h3v1h-3zM22 2h1v1h-1zM24 2h3v1h-3zM28 2h1v1h-1zM0 3h1v1h-1zM2 3h3v1h-3zM6 3h1v1h-1zM8 3h3v1h-3zM13 3h3v1h-3zM17 3h1v1h-1zM19 3h1v1h-1zM22 3h1v1h-1zM24 3h3v1h-3zM28 3h1v1h-1zM0 4h1v1h-1zM2 4h3v1h-3zM6 4h1v1h-1zM9 4h1v1h-1zM11 4h1v1h-1zM14 4h1v1h-1zM16 4h1v1h-1zM18 4h2v1h-2zM22 4h1v1h-1zM24 4h3v1h-3zM28 4h1v1h-1zM0 5h1v1h-1zM6 5h1v1h-1zM8 5h2v1h-2zM13 5h1v1h-1zM15 5h2v1h-2zM18 5h1v1h-1zM22 5h1v1h-1zM28 5h1v1h-1zM0 6h7v1h-7zM8 6h1v1h-1zM10 6h1v1h-1zM12 6h1v1h-1zM14 6h1v1h-1zM16 6h1v1h-1zM18 6h1v1h-1zM20 6h1v1h-1zM22 6h7v1h-7zM9 7h2v1h-2zM16 7h1v1h-1zM19 7h1v1h-1zM0 8h5v1h-5zM6 8h4v1h-4zM12 8h3v1h-3zM16 8h2v1h-2zM20 8h2v1h-2zM23 8h1v1h-1zM25 8h1v1h-1zM27 8h1v1h-1zM7 9h1v1h-1zM10 9h2v1h-2zM13 9h1v1h-1zM17 9h8v1h-8zM28 9h1v1h-1zM1 10h1v1h-1zM3 10h4v1h-4zM8 10h1v1h-1zM10 10h1v1h-1zM12 10h1v1h-1zM14 10h2v1h-2zM17 10h1v1h-1zM22 10h3v1h-3zM1 11h5v1h-5zM8 11h1v1h-1zM11 11h1v1h-1zM14 11h3v1h-3zM18 11h4v1h-4zM23 11h3v1h-3zM27 11h1v1h-1zM1 12h2v1h-2zM6 12h1v1h-1zM9 12h6v1h-6zM17 12h1v1h-1zM25 12h2v1h-2zM1 13h1v1h-1zM3 13h1v1h-1zM5 13h1v1h-1zM11 13h1v1h-1zM16 13h9v1h-9zM28 13h1v1h-1zM1 14h1v1h-1zM3 14h1v1h-1zM6 14h5v1h-5zM12 14h1v1h-1zM14 14h4v1h-4zM25 14h2v1h-2zM0 15h3v1h-3zM4 15h2v1h-2zM7 15h1v1h-1zM10 15h3v1h-3zM14 15h3v1h-3zM18 15h3v1h-3zM24 15h1v1h-1zM27 15h1v1h-1zM1 16h1v1h-1zM6 16h2v1h-2zM9 16h2v1h-2zM13 16h1v1h-1zM17 16h1v1h-1zM19 16h1v1h-1zM23 16h1v1h-1zM25 16h2v1h-2zM0 17h1v1h-1zM4 17h2v1h-2zM8 17h1v1h-1zM10 17h2v1h-2zM13 17h2v1h-2zM16 17h1v1h-1zM18 17h2v1h-2zM22 17h3v1h-3zM26 17h1v1h-1zM28 17h1v1h-1zM0 18h1v1h-1zM2 18h1v1h-1zM4 18h1v1h-1zM6 18h1v1h-1zM8 18h1v1h-1zM10 18h1v1h-1zM14 18h2v1h-2zM20 18h1v1h-1zM26 18h1v1h-1zM0 19h1v1h-1zM7 19h1v1h-1zM9 19h1v1h-1zM12 19h1v1h-1zM14 19h3v1h-3zM20 19h5v1h-5zM27 19h1v1h-1zM0 20h1v1h-1zM2 20h2v1h-2zM6 20h1v1h-1zM8 20h2v1h-2zM12 20h1v1h-1zM14 20h4v1h-4zM20 20h5v1h-5zM26 20h3v1h-3zM8 21h1v1h-1zM10 21h2v1h-2zM14 21h1v1h-1zM16 21h1v1h-1zM18 21h1v1h-1zM20 21h1v1h-1zM24 21h5v1h-5zM0 22h7v1h-7zM8 22h1v1h-1zM13 22h1v1h-1zM15 22h1v1h-1zM18 22h3v1h-3zM22 22h1v1h-1zM24 22h3v1h-3zM0 23h1v1h-1zM6 23h1v1h-1zM9 23h4v1h-4zM14 23h2v1h-2zM19 23h2v1h-2zM24 23h1v1h-1zM27 23h2v1h-2zM0 24h1v1h-1zM2 24h3v1h-3zM6 24h1v1h-1zM8 24h1v1h-1zM10 24h1v1h-1zM12 24h1v1h-1zM14 24h1v1h-1zM17 24h1v1h-1zM20 24h5v1h-5zM26 24h2v1h-2zM0 25h1v1h-1zM2 25h3v1h-3zM6 25h1v1h-1zM8 25h2v1h-2zM11 25h1v1h-1zM14 25h1v1h-1zM16 25h1v1h-1zM19 25h2v1h-2zM25 25h2v1h-2zM28 25h1v1h-1zM0 26h1v1h-1zM2 26h3v1h-3zM6 26h1v1h-1zM8 26h3v1h-3zM14 26h2v1h-2zM19 26h1v1h-1zM21 26h7v1h-7zM0 27h1v1h-1zM6 27h1v1h-1zM8 27h2v1h-2zM11 27h2v1h-2zM16 27h1v1h-1zM20 27h2v1h-2zM23 27h3v1h-3zM27 27h1v1h-1zM0 28h7v1h-7zM8 28h2v1h-2zM12 28h2v1h-2zM17 28h3v1h-3zM24 28h1v1h-1zM26 28h1v1h-1z',VS:'M0 0h7v1h-7zM12 0h1v1h-1zM16 0h1v1h-1zM20 0h1v1h-1zM22 0h7v1h-7zM0 1h1v1h-1zM6 1h1v1h-1zM8 1h1v1h-1zM10 1h1v1h-1zM12 1h1v1h-1zM14 1h2v1h-2zM18 1h1v1h-1zM20 1h1v1h-1zM22 1h1v1h-1zM28 1h1v1h-1zM0 2h1v1h-1zM2 2h3v1h-3zM6 2h1v1h-1zM14 2h1v1h-1zM16 2h1v1h-1zM18 2h3v1h-3zM22 2h1v1h-1zM24 2h3v1h-3zM28 2h1v1h-1zM0 3h1v1h-1zM2 3h3v1h-3zM6 3h1v1h-1zM8 3h3v1h-3zM13 3h3v1h-3zM17 3h1v1h-1zM19 3h1v1h-1zM22 3h1v1h-1zM24 3h3v1h-3zM28 3h1v1h-1zM0 4h1v1h-1zM2 4h3v1h-3zM6 4h1v1h-1zM9 4h1v1h-1zM11 4h1v1h-1zM14 4h1v1h-1zM16 4h1v1h-1zM18 4h2v1h-2zM22 4h1v1h-1zM24 4h3v1h-3zM28 4h1v1h-1zM0 5h1v1h-1zM6 5h1v1h-1zM8 5h2v1h-2zM13 5h1v1h-1zM15 5h2v1h-2zM18 5h1v1h-1zM22 5h1v1h-1zM28 5h1v1h-1zM0 6h7v1h-7zM8 6h1v1h-1zM10 6h1v1h-1zM12 6h1v1h-1zM14 6h1v1h-1zM16 6h1v1h-1zM18 6h1v1h-1zM20 6h1v1h-1zM22 6h7v1h-7zM9 7h2v1h-2zM16 7h1v1h-1zM19 7h1v1h-1zM0 8h5v1h-5zM6 8h4v1h-4zM12 8h3v1h-3zM16 8h2v1h-2zM20 8h2v1h-2zM23 8h1v1h-1zM25 8h1v1h-1zM27 8h1v1h-1zM1 9h1v1h-1zM3 9h2v1h-2zM10 9h2v1h-2zM13 9h1v1h-1zM17 9h8v1h-8zM28 9h1v1h-1zM2 10h1v1h-1zM6 10h3v1h-3zM10 10h1v1h-1zM12 10h1v1h-1zM14 10h2v1h-2zM17 10h1v1h-1zM22 10h3v1h-3zM0 11h4v1h-4zM5 11h1v1h-1zM7 11h1v1h-1zM11 11h1v1h-1zM14 11h3v1h-3zM18 11h4v1h-4zM23 11h3v1h-3zM27 11h1v1h-1zM1 12h2v1h-2zM5 12h2v1h-2zM8 12h7v1h-7zM17 12h1v1h-1zM25 12h2v1h-2zM0 13h2v1h-2zM3 13h3v1h-3zM7 13h1v1h-1zM9 13h1v1h-1zM11 13h1v1h-1zM16 13h9v1h-9zM28 13h1v1h-1zM6 14h1v1h-1zM8 14h1v1h-1zM12 14h1v1h-1zM14 14h4v1h-4zM25 14h2v1h-2zM3 15h3v1h-3zM7 15h3v1h-3zM11 15h2v1h-2zM14 15h3v1h-3zM18 15h3v1h-3zM24 15h1v1h-1zM27 15h1v1h-1zM1 16h3v1h-3zM6 16h3v1h-3zM10 16h1v1h-1zM13 16h1v1h-1zM17 16h1v1h-1zM19 16h1v1h-1zM23 16h1v1h-1zM25 16h2v1h-2zM0 17h6v1h-6zM8 17h1v1h-1zM10 17h2v1h-2zM13 17h2v1h-2zM16 17h1v1h-1zM18 17h2v1h-2zM22 17h3v1h-3zM26 17h1v1h-1zM28 17h1v1h-1zM0 18h1v1h-1zM2 18h2v1h-2zM5 18h2v1h-2zM8 18h1v1h-1zM10 18h1v1h-1zM14 18h2v1h-2zM20 18h1v1h-1zM26 18h1v1h-1zM0 19h1v1h-1zM2 19h2v1h-2zM7 19h2v1h-2zM10 19h1v1h-1zM12 19h1v1h-1zM14 19h3v1h-3zM20 19h5v1h-5zM27 19h1v1h-1zM0 20h1v1h-1zM3 20h1v1h-1zM6 20h1v1h-1zM10 20h1v1h-1zM12 20h1v1h-1zM14 20h4v1h-4zM20 20h5v1h-5zM26 20h3v1h-3zM8 21h1v1h-1zM10 21h2v1h-2zM14 21h1v1h-1zM16 21h1v1h-1zM18 21h1v1h-1zM20 21h1v1h-1zM24 21h5v1h-5zM0 22h7v1h-7zM8 22h2v1h-2zM13 22h3v1h-3zM18 22h3v1h-3zM22 22h1v1h-1zM24 22h3v1h-3zM0 23h1v1h-1zM6 23h1v1h-1zM11 23h2v1h-2zM15 23h1v1h-1zM19 23h2v1h-2zM24 23h1v1h-1zM27 23h2v1h-2zM0 24h1v1h-1zM2 24h3v1h-3zM6 24h1v1h-1zM8 24h1v1h-1zM12 24h1v1h-1zM14 24h1v1h-1zM17 24h1v1h-1zM20 24h5v1h-5zM26 24h2v1h-2zM0 25h1v1h-1zM2 25h3v1h-3zM6 25h1v1h-1zM8 25h2v1h-2zM11 25h1v1h-1zM14 25h1v1h-1zM16 25h1v1h-1zM19 25h2v1h-2zM25 25h2v1h-2zM28 25h1v1h-1zM0 26h1v1h-1zM2 26h3v1h-3zM6 26h1v1h-1zM8 26h3v1h-3zM13 26h1v1h-1zM15 26h1v1h-1zM19 26h1v1h-1zM21 26h7v1h-7zM0 27h1v1h-1zM6 27h1v1h-1zM8 27h1v1h-1zM10 27h3v1h-3zM14 27h1v1h-1zM16 27h1v1h-1zM20 27h2v1h-2zM23 27h3v1h-3zM27 27h1v1h-1zM0 28h7v1h-7zM8 28h1v1h-1zM10 28h1v1h-1zM12 28h2v1h-2zM17 28h3v1h-3zM24 28h1v1h-1zM26 28h1v1h-1z'};
+const donnees = f => (f === FERME ? perso : (perso.fermes || {})[f]) || {};
+const points = f => Object.entries(donnees(f).carnet || {}).filter(([,p]) => p && p.n && p.bat).map(([id,p]) => ({...p, id, f, fil:Object.values(p.fil || {}).sort((a,b) => a.ts - b.ts)})).sort((a,b) => a.n - b.n);
+const infosFerme = f => Object.entries(donnees(f).infos || {}).map(([id,i]) => ({...i, id, f})).sort((a,b) => b.ts - a.ts);
+const leTs = ts => quandTs(ts).replace(/^du /, 'le ');
+const quandTs = ts => { const d = new Date(ts), k = cle(d), h = d.toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit'}); return k === cle(decale(0)) ? `aujourd'hui à ${h}` : k === cle(decale(-1)) ? `hier à ${h}` : `du ${jourMois(k)}`; };
+function etatPt(p){
+  const q = p.fil.filter(m => m.q).pop(), rep = q ? p.fil.filter(m => m.de === 'ferme' && m.ts > q.ts) : [], fait = rep.some(m => m.statut !== 'pastemps');
+  const attend = p.etat !== 'clos' && !!q && !fait, age = q ? Date.now() - q.ts : 0, retard = attend && age > DELAI, der = p.fil[p.fil.length - 1];
+  const j = Math.floor(age / 864e5);
+  return { q, attend, retard, c: p.etat === 'clos' ? 'v' : retard ? 'r' : attend ? 'o' : 'v',
+    t: p.etat === 'clos' ? 'Réglé' : retard ? `Sans réponse depuis ${j} jours` : attend ? (rep.length ? 'Pas encore fait' : 'À répondre') : der && der.de === 'ferme' ? 'Répondu' : 'Suivi par l\'IA' };
+}
+// Panneau d'une ferme : ses points ouverts, ceux qui attendent une réponse d'abord. Panneau général : ceux restés sans réponse.
+const ptsPanneau = () => FERME ? points(FERME).filter(p => p.etat !== 'clos').sort((a,b) => etatPt(b).attend - etatPt(a).attend) : Object.keys(BATS).flatMap(points).filter(p => etatPt(p).retard);
+
+const brouillons = {}; let carnetVu = '', pointVise = '';
+function blocPoint(p, ouvert){
+  const e = etatPt(p), cleB = p.f + '/' + p.id;
+  const form = `<form class="rep" data-cle="${esc(cleB)}"><div class="choix" role="group" aria-label="Votre réponse">${Object.entries(STATUTS).map(([k,t]) => `<button type="button" data-st="${k}" aria-pressed="false">${t}</button>`).join('')}</div>
+    <textarea maxlength="500" aria-label="Précision" placeholder="Ce que vous avez vu ou fait, en quelques mots"></textarea><button class="prim">Envoyer la réponse</button></form>`;
+  return `<section class="bloc" id="pt-${esc(p.f)}-${esc(p.id)}"><div class="pt-tete"><b>${esc(p.bat)}</b><span>${esc(p.sujet)}</span><em class="et ${e.c}">${esc(e.t)}</em></div>
+    <div class="fil">${p.fil.map(m => `<p class="${m.de === 'ferme' ? 'ferme' : 'ia'}"><small>${m.de === 'ferme' ? 'Ferme' : 'IA'}, ${leTs(m.ts)}</small>${m.statut ? `<b>${esc(STATUTS[m.statut] || m.statut)}</b>${m.texte ? ' : ' : ''}` : ''}${esc(m.texte)}</p>`).join('')}</div>
+    ${ouvert ? e.attend ? form : `<details><summary>Ajouter une précision</summary>${form}</details>` : ''}</section>`;
+}
+function bilanGeneral(){
+  const sem = Date.now() - 7*864e5, fermes = Object.keys(BATS).filter(f => points(f).length), tous = fermes.flatMap(points);
+  if (!tous.length) return '<section class="bloc"><p>Aucun point pour l\'instant. Ils apparaîtront après la première analyse publiée par l\'IA.</p></section>';
+  const groupes = {}; tous.filter(p => p.cree > Date.now() - 365*864e5).forEach(p => { const k = p.bat + '|' + p.sujet.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').trim(); (groupes[k] = groupes[k] || []).push(p); });
+  const rev = Object.values(groupes).filter(g => g.length > 1).sort((a,b) => b.length - a.length);
+  return `<section class="bloc"><h3>Bilan des 7 derniers jours</h3><table><tr><th>Ferme</th><th>Nouveaux</th><th>Réglés</th><th>Ouverts</th><th>Sans réponse</th></tr>${fermes.map(f => { const l = points(f), n = l.filter(p => etatPt(p).retard).length;
+      return `<tr><td>${f}</td><td>${l.filter(p => p.cree > sem).length}</td><td>${l.filter(p => p.etat === 'clos' && p.clos > sem).length}</td><td>${l.filter(p => p.etat !== 'clos').length}</td><td class="${n ? 'r' : ''}">${n}</td></tr>`; }).join('')}</table>
+    <p class="aide">Sans réponse : depuis plus de 2 jours.</p></section>`
+    + (rev.length ? `<section class="bloc"><h3>Ce qui revient (12 mois)</h3>${rev.map(g => `<div class="item"><span><b>${esc(g[0].bat)}</b> ${esc(g[0].sujet)} : ${g.length} fois${g.filter(p => p.bilan).length ? '. Dernière solution : ' + esc(g.filter(p => p.bilan).pop().bilan) : ''}</span></div>`).join('')}</section>` : '');
+}
+function afficheCarnet(){
+  if ($('carnet').hidden) return;
+  const fermes = FERME ? [FERME] : Object.keys(BATS), tous = fermes.flatMap(points), ouv = tous.filter(p => p.etat !== 'clos').sort((a,b) => (etatPt(b).retard - etatPt(a).retard) || (etatPt(b).attend - etatPt(a).attend)), clos = tous.filter(p => p.etat === 'clos').sort((a,b) => b.clos - a.clos).slice(0, 30);
+  const inf = fermes.flatMap(infosFerme).filter(i => i.ts > Date.now() - 14*864e5);
+  const h = !persoPret ? '<section class="bloc"><p>Chargement…</p></section>' : (FERME ? '' : bilanGeneral())
+    + (ouv.length ? ouv.map(p => blocPoint(p, true)).join('') : FERME ? '<section class="bloc"><p>Aucune question en attente.</p></section>' : '')
+    + `<section class="bloc"><h3>${FERME ? 'Prévenir l\'IA' : 'Signalé par les fermes'}</h3>`
+    + (FERME ? `<form id="fInfo"><select aria-label="Bâtiment"><option>${FERME}</option>${BATS[FERME].filter(b => b !== FERME).map(b => `<option>${b}</option>`).join('')}</select><textarea maxlength="300" aria-label="Information pour l'IA" placeholder="Ex. : vaccin ce matin, changement d'aliment, coupure d'eau d'une heure"></textarea><button class="prim">Envoyer</button></form>` : '')
+    + (inf.length ? inf.map(i => `<div class="item"><span><b>${esc(i.bat)}</b> ${esc(i.texte)}<br><small>${leTs(i.ts)}</small></span><button type="button" data-info="${esc(i.f + '/infos/' + i.id)}" aria-label="Supprimer">🗑️</button></div>`).join('') : FERME ? '<p class="aide">L\'IA en tiendra compte à sa prochaine analyse, pour éviter une fausse alerte.</p>' : '<p class="aide">Rien depuis 14 jours.</p>') + '</section>'
+    + (clos.length ? `<details class="bloc"><summary>Points réglés (${clos.length})</summary>${clos.map(p => `<div class="item"><span><b>${esc(p.bat)}</b> ${esc(p.sujet)} : ${esc(p.bilan)}<br><small>Réglé ${leTs(p.clos)}</small></span></div>`).join('')}</details>` : '');
+  if (h === carnetVu) return;
+  // Une mise à jour en direct ne doit pas effacer une réponse en cours d'écriture
+  const a = document.activeElement, fa = a && a.tagName === 'TEXTAREA' && a.closest('#carnet form'), pos = fa ? a.selectionStart : 0, ca = fa ? (fa.dataset.cle || 'info') : '';
+  carnetVu = h; $('zoneCarnet').innerHTML = h;
+  document.querySelectorAll('#carnet form').forEach(f => { const b = brouillons[f.dataset.cle || 'info']; if (!b) return; const t = f.querySelector('textarea'); t.value = b.texte || ''; choisit(f, b.st); if (b.bat && f.querySelector('select')) f.querySelector('select').value = b.bat;
+    if (f.parentElement.tagName === 'DETAILS' && (b.texte || b.st)) f.parentElement.open = true; });
+  if (ca) { const f = [...document.querySelectorAll('#carnet form')].find(f => (f.dataset.cle || 'info') === ca); if (f) { const t = f.querySelector('textarea'); t.focus({preventScroll:true}); t.setSelectionRange(pos, pos); } }
+  if (pointVise && $('pt-' + pointVise)) { $('pt-' + pointVise).scrollIntoView({block:'start'}); scrollBy(0, -76); pointVise = ''; }
+}
+const AIDES = {ras:'Précision, si besoin', probleme:'Qu\'avez-vous trouvé ?', corrige:'Qu\'avez-vous trouvé et corrigé ?', pastemps:'Précision, si besoin'};
+function choisit(f, st){ f.querySelectorAll('[data-st]').forEach(b => b.setAttribute('aria-pressed', b.dataset.st === st)); if (st) f.querySelector('textarea').placeholder = AIDES[st]; }
+const brou = f => brouillons[f.dataset.cle || 'info'] = brouillons[f.dataset.cle || 'info'] || {};
+$('carnet').addEventListener('input', e => { const f = e.target.closest('form'); if (f) { const b = brou(f); if (e.target.tagName === 'SELECT') b.bat = e.target.value; else b.texte = e.target.value; } });
+$('carnet').addEventListener('click', e => {
+  const s = e.target.closest('[data-st]'), i = e.target.closest('[data-info]');
+  if (s) { const f = s.closest('form'); brou(f).st = s.dataset.st; choisit(f, s.dataset.st); }
+  if (i && confirm('Supprimer cette information ?')) ecrit(db.ref('panneau_afr/fermes/' + i.dataset.info).remove()).catch(()=>{});
+});
+$('carnet').addEventListener('submit', async e => {
+  e.preventDefault(); const f = e.target, k = f.dataset.cle || 'info', b = brouillons[k] || {}, texte = (b.texte || '').trim(), bt = f.querySelector('.prim');
+  let chemin, v;
+  if (k === 'info') { if (!texte) return message('Écrivez d\'abord l\'information', true); chemin = `panneau_afr/fermes/${FERME}/infos`; v = {bat:f.querySelector('select').value, texte, ts:Date.now()}; }
+  else { if (!b.st) return message('Choisissez d\'abord une des quatre réponses', true);
+    if (!texte && (b.st === 'probleme' || b.st === 'corrige')) { f.querySelector('textarea').focus(); return message('Dites en quelques mots ce que vous avez trouvé', true); }
+    const [fe, id] = k.split('/'); chemin = `panneau_afr/fermes/${fe}/carnet/${id}/fil`; v = {de:'ferme', statut:b.st, texte, ts:Date.now()}; }
+  bt.disabled = true; delete brouillons[k];
+  try { await ecrit(db.ref(chemin).push(v)); message(k === 'info' ? 'Information envoyée' : 'Réponse envoyée'); carnetVu = ''; afficheCarnet(); }
+  catch(_) { brouillons[k] = b; bt.disabled = false; }
+});
+$('ia').addEventListener('click', e => { const b = e.target.closest('.ptq'); if (!b) return; const p = ptsPanneau().find(x => x.id === b.dataset.pt); if (p) pointVise = p.f + '-' + p.id; location.hash = 'carnet'; });
+// Sur l'écran de la salle de pause, retour au panneau après 3 minutes sans rien faire
+let retour; function relanceRetour(){ clearTimeout(retour); if (venuDuPanneau && location.hash === '#carnet') retour = setTimeout(() => location.hash = '', 180000); }
+let venuDuPanneau = false;
+['pointerdown','input'].forEach(t => $('carnet').addEventListener(t, relanceRetour));
+
+// ── Page de l'IA : tout lire au même endroit, publier en une fois ──
+const FORMAT_IA = `Une ligne par élément, champs séparés par | :
+NOUVEAU | bâtiment | sujet court | constat chiffré et question à la ferme
+RELANCE | #numéro | nouvelle question (la ferme doit répondre)
+SUITE | #numéro | ce que montrent les chiffres (pas de réponse attendue)
+CLOS | #numéro | cause et solution, à garder en mémoire
+INFO | bâtiment | constat du jour, sans question
+Limites : 3 questions en attente et 6 points ouverts par ferme, 4 lignes INFO (au moins 1), sujet de 40 caractères, texte de 220 caractères.
+Toute réponse de la ferme doit recevoir une ligne RELANCE, SUITE ou CLOS.`;
+const nb = (n, u='', d=1) => n === null || n === undefined ? '?' : fr(n, d) + u;
+function texteIA(){
+  const jm = k => jourMois(k), d = ts => jm(cle(new Date(ts))), L = [], der = l => l && l.length ? l[l.length-1] : null;
+  const pret = bandes && !bandes.erreur, l = pret ? bandes.bats.filter(b => b.resume && b.bat.startsWith(FERME)).sort((a,b) => a.bat.localeCompare(b.bat)) : [];
+  L.push(pret ? 'ÉTAT : PRÊT' : bandes ? 'ÉTAT : CHIFFRES INDISPONIBLES (' + bandes.erreur + ')' : 'ÉTAT : CHARGEMENT DES CHIFFRES, attendre quelques secondes', `Ferme ${FERME}, ${new Date().toLocaleDateString('fr-FR',{weekday:'long',day:'numeric',month:'long',year:'numeric'})}`, '', '1. CHIFFRES CALCULÉS PAR SUIVIBANDES');
+  l.forEach(b => { const x = b.resume; L.push('', `${b.bat}, ${nb(x.age,' semaines',0)}, chiffres du ${jm(b.date)}${b.date < cle(decale(0)) ? ' (PAS ENCORE SAISI AUJOURD\'HUI)' : ''}`);
+    if (x.male) { L.push(`Effectif ${nb(x.eff,'',0)} ; eau ${nb(x.eau,' L',0)}, ${nb(x.eauMl,' ml par animal',0)} ; température ${nb(x.tMin)} à ${nb(x.tMax,' °C')}`, 'Prélèvements : ' + ((x.dons || []).map(y => `${jm(y.j)} ${y.ok}/${y.testes} donneurs (${nb(y.ok / y.testes * 100,' %',0)}), ${nb(y.tubes)} tubes`).join(' ; ') || 'aucun'), 'Eau des 8 derniers jours : ' + (x.eauJ || []).slice(-8).map(v => nb(v,'',0)).join(', ') + ' L'); }
+    else {
+      const q = x.bornes || {};
+      L.push(`Ponte ${nb(x.ponte,' %')} (théorie AFR ${nb(der(x.theo))}, ORVIA ${nb(der(x.theoO))}) ; au sol ${nb(x.sol,' %')} ; déclassés ${nb(x.decl,' %')}${q.decl ? ` (AFR ${nb(q.decl[0])})` : ''} ; OAC ${nb(x.oac,'',0)}`,
+        `Cumul par femelle ${nb(x.cumul)} (ORVIA ${nb(x.cumulTh)}) ; prévu à ${nb(x.prevAge)} semaines ${nb(x.prev,'',0)} (AFR ${nb(x.prevAfr,'',0)})`,
+        `Effectif ${nb(x.eff,'',0)} ; mortes ${nb(x.mort,'',0)} le jour, ${nb(x.mort7,'',0)} en 7 jours${q.mort7 ? ` (théorie ${nb(q.mort7[0],'',0)})` : ''} ; pertes cumulées ${nb(x.perte,' %')}${q.perte ? ` (théorie ${nb(q.perte[0])})` : ''}`,
+        `Aliment ${nb(x.alim,' g',0)} par femelle${q.alim ? ` (théorie ${nb(q.alim[0],'',0)})` : ''} ; poids d'œuf ${nb(x.poids,' g')} ; eau ${nb(x.eau,' L',0)}, ${nb(x.eauMl,' ml par femelle',0)}`);
+      (x.cpt || []).forEach(c => L.push(`Compteur ${c.nom} : ${nb(c.l,' L',0)}${c.normal ? `, normale ${nb(c.normal,' L',0)} (${signe(Math.round((c.l / c.normal - 1) * 100))} %)` : ''} ; 8 derniers jours : ${(c.h || []).join(', ')}`));
+      if ((x.hist || []).length) { L.push('Jour : ponte % / au sol % / déclassés % / mortes / eau L / aliment g / poids œuf g'); x.hist.forEach(y => L.push(`${jm(y.j)} : ${[nb(y.ponte),nb(y.sol),nb(y.decl),nb(y.mort,'',0),nb(y.eau,'',0),nb(y.alim,'',0),nb(y.poids)].join(' / ')}`)); } }
+    L.push('Alertes SuiviBandes : ' + (b.alertes.map(a => a.txt).join(' ; ') || 'aucune')); });
+  const fil = p => p.fil.map(m => `   ${d(m.ts)} ${m.de === 'ferme' ? 'FERME' : 'IA'} : ${m.statut ? STATUTS[m.statut] + (m.texte ? ', ' : '') : ''}${m.texte}`).join('\n');
+  const ouv = points(FERME).filter(p => p.etat !== 'clos'), clos = points(FERME).filter(p => p.etat === 'clos' && p.clos > Date.now() - 365*864e5).reverse(), inf = infosFerme(FERME).filter(i => i.ts > Date.now() - 14*864e5);
+  L.push('', '2. POINTS OUVERTS ET RÉPONSES DE LA FERME'); if (!ouv.length) L.push('Aucun');
+  ouv.forEach(p => L.push(`#${p.n} ${p.bat}, ${p.sujet} [${aTraiter(p) ? 'RÉPONSE DE LA FERME À PRENDRE EN COMPTE' : etatPt(p).t}]`, fil(p)));
+  L.push('', '3. CE QUE LA FERME SIGNALE (14 jours)', ...(inf.length ? inf.map(i => `${d(i.ts)} ${i.bat} : ${i.texte}`) : ['Rien']));
+  L.push('', '4. MÉMOIRE DES POINTS RÉGLÉS (12 mois)', ...(clos.length ? clos.map(p => `#${p.n} ${p.bat}, ${p.sujet}, réglé le ${d(p.clos)} : ${p.bilan}`) : ['Aucun']));
+  const n = derniereIA(); L.push('', '5. DERNIÈRE ANALYSE PUBLIÉE', n ? n.texte : 'Aucune', '', '6. FORMAT À RESPECTER', FORMAT_IA);
+  return L.join('\n');
+}
+// Une réponse de la ferme arrivée après le dernier message de l'IA ; « Pas eu le temps » ne demande rien à l'IA
+const aTraiter = p => { const i = p.fil.filter(m => m.de !== 'ferme').pop(); return p.fil.some(m => m.de === 'ferme' && m.statut !== 'pastemps' && m.ts > (i ? i.ts : 0)); };
+function affichePageIA(){
+  if ($('pageIA').hidden) return;
+  if (!FERME) { $('iaTexte').innerHTML = 'Choisissez une ferme : ' + Object.keys(BATS).map(f => `<a href="Panneau.html?ferme=${f}#ia" style="color:inherit">${f}</a>`).join(', '); $('fIA').hidden = true; return; }
+  $('iaTexte').textContent = persoPret ? texteIA() : 'ÉTAT : CHARGEMENT, attendre quelques secondes';
+}
+function lireSaisieIA(txt){
+  const err = [], maj = {}, infos = [], vus = new Set(), now = Date.now(), ouv = points(FERME).filter(p => p.etat !== 'clos');
+  let n = Math.max(0, ...points(FERME).map(p => p.n)), i = 0; const sansAcc = t => t.toUpperCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').trim();
+  const cleM = () => 'm' + now.toString(36) + (i++).toString(36).padStart(2,'0'), batOk = b => b === FERME || BATS[FERME].some(x => b === x || (b.startsWith(x + ' ') && b.length <= 8));
+  const attend = new Set(ouv.filter(p => etatPt(p).attend).map(p => p.id)), ouverts = new Set(ouv.map(p => p.id)), compte = {NOUVEAU:0, RELANCE:0, SUITE:0, CLOS:0, INFO:0}, sujets = new Set(ouv.map(p => p.bat + '|' + sansAcc(p.sujet)));
+  txt.split('\n').map(x => x.replace(/^[\s•*–-]+/, '').trim()).filter(x => x && !/^```/.test(x)).forEach((lig, k) => {
+    const c = lig.split('|').map(x => x.trim()), t = sansAcc(c[0]), ou = `Ligne ${k + 1} : `, dit = m => err.push(ou + m);
+    if (!(t in compte)) return dit('elle doit commencer par NOUVEAU, RELANCE, SUITE, CLOS ou INFO');
+    const nbc = t === 'NOUVEAU' ? 4 : 3, texte = c.slice(nbc - 1).join(' | ');
+    if (c.length < nbc || !texte) return dit(`il manque un champ (${nbc} champs séparés par | attendus)`);
+    if (texte.length > 220) dit(`texte trop long (${texte.length} caractères, 220 maximum)`);
+    compte[t]++;
+    if (t === 'INFO' || t === 'NOUVEAU') { if (!batOk(c[1])) return dit(`bâtiment « ${c[1]} » inconnu pour ${FERME}`); }
+    if (t === 'INFO') return infos.push(`${c[1]} : ${texte}`);
+    if (t === 'NOUVEAU') { if (!c[2] || c[2].length > 40) return dit('sujet vide ou de plus de 40 caractères'); const s = c[1] + '|' + sansAcc(c[2]);
+      if (sujets.has(s)) return dit(`« ${c[2]} » est déjà ouvert pour ${c[1]}, utiliser RELANCE ou SUITE`);
+      sujets.add(s); n++; maj[`carnet/p${n}`] = {n, bat:c[1], sujet:c[2], etat:'ouvert', cree:now, fil:{[cleM()]:{de:'ia', texte, ts:now, q:true}}}; attend.add('p'+n); ouverts.add('p'+n); return; }
+    const p = ouv.find(x => '#' + x.n === c[1].replace(/\s/g,'') || String(x.n) === c[1]); if (!p) return dit(`aucun point ouvert ${c[1]}`);
+    if (vus.has(p.id)) return dit(`le point #${p.n} a déjà une ligne`); vus.add(p.id);
+    maj[`carnet/${p.id}/fil/${cleM()}`] = {de:'ia', texte, ts:now, ...(t === 'RELANCE' ? {q:true} : {})};
+    if (t === 'RELANCE') attend.add(p.id);
+    if (t === 'CLOS') { maj[`carnet/${p.id}/etat`] = 'clos'; maj[`carnet/${p.id}/clos`] = now; maj[`carnet/${p.id}/bilan`] = texte; attend.delete(p.id); ouverts.delete(p.id); }
+  });
+  ouv.filter(p => aTraiter(p) && !vus.has(p.id)).forEach(p => err.push(`Point #${p.n} : la ferme a répondu, il faut une ligne RELANCE, SUITE ou CLOS`));
+  if (!compte.INFO) err.push('Il faut au moins une ligne INFO'); if (compte.INFO > 4) err.push(`${compte.INFO} lignes INFO, 4 maximum`);
+  if (attend.size > 3) err.push(`${attend.size} questions en attente, 3 maximum : en garder pour demain`); if (ouverts.size > 6) err.push(`${ouverts.size} points ouverts, 6 maximum`);
+  maj[`notes/${cleM()}`] = {texte:`Dot – ${new Date().toLocaleDateString('fr-FR')} | ${FERME}\n${infos.join('\n')}`, important:false, ts:now};
+  return {err, maj, compte};
+}
+$('fIA').addEventListener('submit', async e => { e.preventDefault(); const z = $('iaRetour'), b = $('fIA').querySelector('.prim'); if (!persoPret) return z.textContent = '❌ RIEN PUBLIÉ. Le carnet n\'est pas encore chargé.';
+  const {err, maj, compte} = lireSaisieIA($('iaSaisie').value);
+  if (err.length) return z.textContent = '❌ RIEN PUBLIÉ. À corriger :\n' + err.join('\n');
+  b.disabled = true;
+  try { await ecrit(db.ref('panneau_afr/fermes/' + FERME).update(maj)); $('iaSaisie').value = ''; z.textContent = `✅ PUBLIÉ pour ${FERME} : ` + Object.entries(compte).filter(x => x[1]).map(([k,v]) => `${v} ${k}`).join(', '); }
+  catch(x) { z.textContent = '❌ RIEN PUBLIÉ. La base a refusé l\'enregistrement.'; } finally { b.disabled = false; } });
 
 // ── Pense-bête ───────────────────────────────────────────
 const listeNotes = () => Object.entries(perso.notes || {}).map(([id,n]) => ({id,...n}))
@@ -638,8 +848,8 @@ const actif = k => { const v = (perso.blocs || {})[k]; return v === undefined ? 
 const BLOCS = {suivi:'🦆 Suivi des bandes (chiffres SuiviBandes)', controles:'🌙 Contrôle du soir', bandes:'🔎 À surveiller (SuiviBandes)', resultats:'📊 Résultats des fermes', ia:'✨ Analyse IA', notes:'📝 Pense-bête', planning:'📅 Planning', astreinte:'📞 Astreinte', signalements:'🚨 Signalements'};
 function appliqueBlocs(){
   ['suivi','resultats','bandes','notes','planning'].forEach(k => $('c-'+k).hidden = !actif(k));
-  $('c-ia').hidden = !actif('ia') || !derniereIA();
-  lanceMoteur(actif('bandes') || actif('suivi'));
+  $('c-ia').hidden = !actif('ia') || !(derniereIA() || ptsPanneau().length);
+  if (moteur || location.hash !== '#carnet') lanceMoteur(actif('bandes') || actif('suivi') || location.hash === '#ia');   // inutile sur un téléphone qui ne fait que répondre
   // Le contrôle du soir n'apparaît que lorsqu'au moins un bâtiment du jour est validé
   const soir = Object.keys(controles[cle(decale(0))] || {}).length > 0 || erreursCtrl.size > 0;
   $('c-controles').hidden = !actif('controles') || !soir;
@@ -660,15 +870,21 @@ $('fRdv').addEventListener('submit', async e => { e.preventDefault(); const t = 
   try { await ecrit(db.ref(RACINE+'/rdv').push({texte:t, date:d, heure:$('rdvHeure').value || ''})); $('rdvTxt').value=''; $('rdvHeure').value=''; message('Ajouté au planning'); } catch(_){} });
 $('reglages').addEventListener('click', e => { const b = e.target.closest('[data-sup]'); if (b && confirm('Supprimer cette ligne ?')) ecrit(db.ref(`${RACINE}/${b.dataset.sup}`).remove()).catch(()=>{}); });
 $('lstBlocs').addEventListener('change', e => { const k = e.target.dataset.bloc; if (k) ecrit(db.ref(`${RACINE}/blocs/${k}`).set(e.target.checked)).catch(()=>afficheReglages()); });
-function vue(){ const r = location.hash === '#reglages'; $('reglages').hidden = !r; $('panneau').hidden = r; nuit(); scrollTo(0,0); }
+const PAGES = {reglages:'reglages', carnet:'carnet', ia:'pageIA'};
+function vue(){ const p = PAGES[location.hash.slice(1)], avant = !$('panneau').hidden;
+  Object.values(PAGES).forEach(x => $(x).hidden = x !== p); $('panneau').hidden = !!p; nuit(); scrollTo(0,0);
+  if (persoPret) appliqueBlocs();
+  if (p === 'carnet') { venuDuPanneau = avant && persoPret && innerWidth > 1000; carnetVu = ''; afficheCarnet(); relanceRetour(); } else clearTimeout(retour);
+  if (p === 'pageIA') affichePageIA(); }
 $('btnReg').onclick = () => location.hash = 'reglages';
 document.querySelectorAll('.plus').forEach(b => b.onclick = () => { location.hash = 'reglages'; vue(); const c = $(b.dataset.vers); c.closest('form').scrollIntoView(); c.focus({preventScroll:true}); });
 $('btnVoir').onclick = () => location.hash = '';
-addEventListener('hashchange', () => { if ($('reglages').hidden === (location.hash === '#reglages')) vue(); });
+document.querySelectorAll('.versPanneau').forEach(b => b.onclick = () => location.hash = '');
+addEventListener('hashchange', vue);
 
 // ── Horloge, nuit, écran allumé ──────────────────────────
 let jourCourant = cle(new Date()), heureCourante = new Date().getHours();
-function nuit(){ const h = new Date().getHours(); document.body.classList.toggle('nuit', $('reglages').hidden && (h >= NUIT[0] || h < NUIT[1])); }
+function nuit(){ const h = new Date().getHours(); document.body.classList.toggle('nuit', !$('panneau').hidden && (h >= NUIT[0] || h < NUIT[1])); }
 function tic(){
   const d = new Date();
   $('heure').textContent = d.toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit'});
@@ -683,13 +899,15 @@ document.addEventListener('click', garderAllume);
 
 if (FERME) { document.body.classList.add('ferme'); document.title = 'Panneau ' + FERME; $('titreReg').textContent = 'Réglages du panneau ' + FERME; }
 $('liensFermes').innerHTML = ['','SG','NT','NV'].filter(f => f !== FERME).map(f => `<a href="Panneau.html${f ? '?ferme=' + f : ''}#reglages">${f ? 'Panneau ' + f : 'Panneau général'}</a>`).join('');
+$('titreCarnet').textContent = FERME ? 'Carnet ' + FERME : 'Carnet de toutes les fermes'; $('titreIA').textContent = 'Page de l\'IA ' + FERME;
+$('liensIA').innerHTML = `<a href="#carnet">${FERME ? 'Carnet ' + FERME : 'Carnet et bilan'}</a>` + (FERME ? '<a href="#ia">Page de l\'IA</a>' : '');
 $('rdvDate').value = cle(new Date());
 vue(); tic(); setInterval(tic, 1000); garderAllume();
 if (db) {
   abonneControles(); afficheResultats(); affichePlanning(); afficheAstreinte(); afficheNotes(); afficheReglages();
   let vu = false;
   ecoute(db.ref('.info/connected'), '', v => { if (v) vu = true; $('etat').className = v ? 'on' : ''; $('etat').textContent = v ? '● En direct' : vu ? '○ Hors ligne, dernières données affichées' : 'Connexion…'; });
-  ecoute(db.ref(RACINE), 'notes', v => { v = v || {}; perso = {notes:v.notes||{}, rdv:v.rdv||{}, blocs:v.blocs||{}}; appliqueBlocs(); afficheIA(); afficheNotes(); affichePlanning(); afficheReglages(); });
+  ecoute(db.ref(RACINE), 'notes', v => { v = v || {}; perso = {notes:v.notes||{}, rdv:v.rdv||{}, blocs:v.blocs||{}, carnet:v.carnet||{}, infos:v.infos||{}, fermes:v.fermes||{}}; persoPret = true; appliqueBlocs(); afficheIA(); afficheCarnet(); affichePageIA(); afficheNotes(); affichePlanning(); afficheReglages(); });
   ecoute(db.ref('suivi_quotidien').orderByKey().limitToLast(30), 'resultats', v => { suivi = v || {}; afficheResultats(); afficheControles(); });
   [['astreinte_soir','p33'],['astreinte33_personnes','n33'],['astreinte_soir_40','p40'],['astreinte_soir_40_persons','n40']]
     .forEach(([p,k]) => ecoute(db.ref(p), '', v => { astr[k] = v; afficheAstreinte(); }));
