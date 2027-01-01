@@ -4298,13 +4298,37 @@ function resumeMale(m) {
   const s = m.serie, x = s[s.length - 1], don = [...s].reverse().find(y => y.testes > 0);
   return x ? { dons:s.filter(y => y.testes > 0).slice(-5).map(y => ({ j:y.key, ok:y.ok, testes:y.testes, tubes:y.tubes })), male:true, eauJ:s.slice(-30).map(y => y.eauL), lot:m.lot, age:x.age, eff:x.fin, eau:x.eauL, eauMl:x.eauMl, tMin:x.tMin, tMax:x.tMax, ok:don && don.ok, testes:don && don.testes, tubes:don && don.tubes, donDate:don && don.key } : null;
 }
+// Ce qui manque dans la saisie du jour. Une case n'est attendue que si la ferme la remplit d'habitude (14 derniers jours).
+function saisieJour(b) {
+  const c = b.cfg, auj = todayKey(), P = b.ponteRows, R = b.relevesRows, suite = (a, n) => Array.from({ length:Math.max(0, n) }, (_, i) => a + i);
+  const plein = (l, i, j) => numAt(l[i], j) != null, positif = (l, i, j) => numAt(l[i], j) > 0;
+  const noms = {}, tit = titres(R); compteursEau(b).forEach(x => { noms[x.col + (x.type === 'nid' ? 1 : 0)] = x.nom.toLowerCase(); });
+  const champs = [
+    ['ponte', i => positif(P, i, c.ponte.oac)],
+    ...suite(4, c.ponte.sol - 4).map(j => ['œufs au sol', i => plein(P, i, j)]),
+    ['déclassés', i => suite(c.ponte.decl_total - 4, 4).some(j => plein(P, i, j))],
+    ["poids d'œuf", i => positif(P, i, c.ponte.poids_oeuf)],
+    ...suite(4, c.releves.alim_KG - 4).filter(j => (tit[j] || []).some(v => /^COMPTEURS?$/.test(v))).map(j => ['aliment', i => plein(R, i, j)]),
+    ...suite(c.releves.eau_L_SOL - 4, 4).map(j => ['eau', i => plein(R, i, j), noms[j]])
+  ];
+  let jour = -1; const avant = [];
+  b.nbFRows.forEach((x, i) => { const k = i >= DATA_START && cellKey(x?.[c.nbF.date]); if (k === auj) jour = i; else if (k && k < auj && champs.some(f => f[1](i))) avant.push(i); });
+  const ref = avant.slice(-14), attendus = champs.filter(f => ref.filter(i => f[1](i)).length >= Math.max(3, ref.length * 0.7));
+  const absents = attendus.filter(f => jour < 0 || !f[1](jour)), eau = absents.filter(f => f[0] === 'eau');
+  const partiel = eau.length < attendus.filter(f => f[0] === 'eau').length;         // un seul compteur oublié : on dit lequel
+  return { manque:[...new Set(absents.map(f => f[0] !== 'eau' || !partiel ? f[0] : eau.length > 2 || !f[2] ? `eau (${eau.length} compteur${eau.length > 1 ? 's' : ''})` : 'eau ' + f[2]))], rien:absents.length === attendus.length, modif:b.fichierDate || 0 };
+}
+function saisieMale(m) {
+  const x = m.serie.find(y => y.key === todayKey());
+  return { manque:x && x.eauL > 0 ? [] : ['eau'], rien:!x, modif:m.fichierDate || 0 };
+}
 // Résumé transmis au panneau des salles de pause
 function envoiePanneau(erreur) {
   if (parent === window) return;
   targetKey = todayKey();
   const bats = erreur ? [] : [
-    ...Object.values(store).map(b => { const h = avecJour(b, () => getHealthScore(b)); return { bat:b.batiment, date:jourBat(b), score:h.score, cls:h.cls, alertes:alertesBat(b), resume:avecJour(b, () => resumeBat(b)) }; }),
-    ...Object.values(males).map(m => ({ bat:m.batiment, date:m.serie.length ? m.serie[m.serie.length - 1].key : null, score:null, alertes:alertesMale(m), resume:resumeMale(m) }))
+    ...Object.values(store).map(b => { const h = avecJour(b, () => getHealthScore(b)); return { bat:b.batiment, date:jourBat(b), score:h.score, cls:h.cls, alertes:alertesBat(b), saisie:saisieJour(b), resume:avecJour(b, () => resumeBat(b)) }; }),
+    ...Object.values(males).map(m => ({ bat:m.batiment, date:m.serie.length ? m.serie[m.serie.length - 1].key : null, score:null, alertes:alertesMale(m), saisie:saisieMale(m), resume:resumeMale(m) }))
   ].filter(b => b.date);
   parent.postMessage({ source:'suivibandes', erreur:erreur || null, bats: JSON.parse(JSON.stringify(bats)) }, location.protocol === 'file:' ? '*' : location.origin);
 }

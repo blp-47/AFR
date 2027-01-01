@@ -742,14 +742,35 @@ RELANCE | #numéro | nouvelle question (la ferme doit répondre)
 SUITE | #numéro | ce que montrent les chiffres (pas de réponse attendue)
 CLOS | #numéro | cause et solution, à garder en mémoire
 INFO | bâtiment | constat du jour, sans question
-Limites : 3 questions en attente et 6 points ouverts par ferme, 4 lignes INFO (au moins 1), sujet de 40 caractères, texte de 220 caractères.
+Limites : 3 questions en attente et 6 points ouverts par ferme, 4 lignes INFO (au moins 1) sans compter la ligne d'oubli de saisie, sujet de 40 caractères, texte de 220 caractères.
 Toute réponse de la ferme doit recevoir une ligne RELANCE, SUITE ou CLOS.`;
+// Faut-il publier maintenant ? La page décide : tout est saisi et rien n'a bougé depuis CALME minutes, ou il est 17 h.
+const CALME = 30, FIN_SAISIE = 16*60 + 55;
+const minutesParis = () => { const [h,m] = new Date().toLocaleTimeString('fr-FR',{timeZone:'Europe/Paris',hour:'2-digit',minute:'2-digit'}).split(':').map(Number); return h*60 + m; };
+const batsIA = () => bandes && !bandes.erreur ? bandes.bats.filter(b => b.resume && b.bat.startsWith(FERME)).sort((a,b) => a.bat.localeCompare(b.bat)) : [];
+const depuis = b => Math.max(0, Math.floor((Date.now() - b.saisie.modif) / 6e4));
+const etatSaisie = b => !b.saisie ? '' : b.saisie.rien ? 'RIEN DE NOTÉ AUJOURD\'HUI' : b.saisie.manque.length ? 'SAISIE INCOMPLÈTE, il manque : ' + b.saisie.manque.join(', ')
+  : depuis(b) < CALME ? `SAISIE COMPLÈTE, mais modifiée il y a ${depuis(b)} min` : 'SAISIE COMPLÈTE';
+function decisionIA(){
+  const l = batsIA(), n = derniereIA(), fin = minutesParis() >= FIN_SAISIE, fait = !!n && cle(new Date(n.ts || 0)) === cle(new Date());
+  if (!l.length) return {attendre:true, fait, t:'ATTENDRE LE PROCHAIN PASSAGE (chiffres indisponibles). À 17 h, ne rien publier et prévenir Ben'};
+  const trous = l.filter(b => b.saisie && b.saisie.manque.length), bouge = l.filter(b => b.saisie && !b.saisie.manque.length && depuis(b) < CALME);
+  const dit = f => 'Oubli de saisie à 17 h : ' + trous.map(f).join(' ; ');
+  let ligne = ''; if (fin && trous.length) { ligne = dit(b => `${b.bat} ${b.saisie.rien ? 'rien de noté' : b.saisie.manque.join(', ')}`); if (ligne.length > 220) ligne = dit(b => `${b.bat} ${b.saisie.rien ? 'rien de noté' : b.saisie.manque.length + ' information' + (b.saisie.manque.length > 1 ? 's' : '')}`); }
+  const oubli = ligne ? {ligne, bats:trous.map(b => b.bat)} : null;
+  if (fait) return {fait, oubli, t:'NE RIEN FAIRE, l\'analyse du jour est déjà publiée'};
+  if (!fin && (trous.length || bouge.length)) return {attendre:true, t:'ATTENDRE LE PROCHAIN PASSAGE, ne rien publier'};
+  return {oubli, t:oubli ? 'PUBLIER L\'ANALYSE ET SIGNALER L\'OUBLI DE SAISIE' : 'PUBLIER L\'ANALYSE'};
+}
 const nb = (n, u='', d=1) => n === null || n === undefined ? '?' : fr(n, d) + u;
 function texteIA(){
   const jm = k => jourMois(k), d = ts => jm(cle(new Date(ts))), L = [], der = l => l && l.length ? l[l.length-1] : null;
-  const pret = bandes && !bandes.erreur, l = pret ? bandes.bats.filter(b => b.resume && b.bat.startsWith(FERME)).sort((a,b) => a.bat.localeCompare(b.bat)) : [];
-  L.push(pret ? 'ÉTAT : PRÊT' : bandes ? 'ÉTAT : CHIFFRES INDISPONIBLES (' + bandes.erreur + ')' : 'ÉTAT : CHARGEMENT DES CHIFFRES, attendre quelques secondes', `Ferme ${FERME}, ${new Date().toLocaleDateString('fr-FR',{weekday:'long',day:'numeric',month:'long',year:'numeric'})}`, '', '1. CHIFFRES CALCULÉS PAR SUIVIBANDES');
-  l.forEach(b => { const x = b.resume; L.push('', `${b.bat}, ${nb(x.age,' semaines',0)}, chiffres du ${jm(b.date)}${b.date < cle(decale(0)) ? ' (PAS ENCORE SAISI AUJOURD\'HUI)' : ''}`);
+  const pret = bandes && !bandes.erreur, l = batsIA(), dec = decisionIA();
+  L.push(pret ? 'ÉTAT : PRÊT' : bandes ? 'ÉTAT : CHIFFRES INDISPONIBLES (' + bandes.erreur + ')' : 'ÉTAT : CHARGEMENT DES CHIFFRES, attendre quelques secondes', `Ferme ${FERME}, ${new Date().toLocaleDateString('fr-FR',{weekday:'long',day:'numeric',month:'long',year:'numeric'})}`);
+  if (bandes) L.push('DÉCISION : ' + dec.t, ...l.filter(b => b.saisie).map(b => `   ${b.bat} : ${etatSaisie(b)}`));
+  if (dec.oubli && !dec.fait) L.push('Ligne à recopier telle quelle dans l\'analyse (en plus des 4 lignes INFO) :', `INFO | ${FERME} | ${dec.oubli.ligne}`);
+  L.push('', '1. CHIFFRES CALCULÉS PAR SUIVIBANDES');
+  l.forEach(b => { const x = b.resume; L.push('', `${b.bat}, ${nb(x.age,' semaines',0)}, chiffres du ${jm(b.date)}${b.saisie && b.saisie.manque.length ? ` (${etatSaisie(b)})` : b.date < cle(decale(0)) ? ' (PAS ENCORE SAISI AUJOURD\'HUI)' : ''}`);
     if (x.male) { L.push(`Effectif ${nb(x.eff,'',0)} ; eau ${nb(x.eau,' L',0)}, ${nb(x.eauMl,' ml par animal',0)} ; température ${nb(x.tMin)} à ${nb(x.tMax,' °C')}`, 'Prélèvements : ' + ((x.dons || []).map(y => `${jm(y.j)} ${y.ok}/${y.testes} donneurs (${nb(y.ok / y.testes * 100,' %',0)}), ${nb(y.tubes)} tubes`).join(' ; ') || 'aucun'), 'Eau des 8 derniers jours : ' + (x.eauJ || []).slice(-8).map(v => nb(v,'',0)).join(', ') + ' L'); }
     else {
       const q = x.bornes || {};
@@ -776,10 +797,13 @@ function affichePageIA(){
   if (!FERME) { $('iaTexte').innerHTML = 'Choisissez une ferme : ' + Object.keys(BATS).map(f => `<a href="Panneau.html?ferme=${f}#ia" style="color:inherit">${f}</a>`).join(', '); $('fIA').hidden = true; return; }
   $('iaTexte').textContent = persoPret ? texteIA() : 'ÉTAT : CHARGEMENT, attendre quelques secondes';
 }
+setInterval(affichePageIA, 60000);      // l'heure et le délai de 30 minutes avancent sans recharger
 function lireSaisieIA(txt){
   const err = [], maj = {}, infos = [], vus = new Set(), now = Date.now(), ouv = points(FERME).filter(p => p.etat !== 'clos');
   let n = Math.max(0, ...points(FERME).map(p => p.n)), i = 0; const sansAcc = t => t.toUpperCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').trim();
   const cleM = () => 'm' + now.toString(36) + (i++).toString(36).padStart(2,'0'), batOk = b => b === FERME || BATS[FERME].some(x => b === x || (b.startsWith(x + ' ') && b.length <= 8));
+  const dec = decisionIA(); let oubliDit = false;
+  if (dec.attendre && !dec.fait) err.push('La saisie n\'est pas terminée. ' + dec.t);
   const attend = new Set(ouv.filter(p => etatPt(p).attend).map(p => p.id)), ouverts = new Set(ouv.map(p => p.id)), compte = {NOUVEAU:0, RELANCE:0, SUITE:0, CLOS:0, INFO:0}, sujets = new Set(ouv.map(p => p.bat + '|' + sansAcc(p.sujet)));
   txt.split('\n').map(x => x.replace(/^[\s•*–-]+/, '').trim()).filter(x => x && !/^```/.test(x)).forEach((lig, k) => {
     const c = lig.split('|').map(x => x.trim()), t = sansAcc(c[0]), ou = `Ligne ${k + 1} : `, dit = m => err.push(ou + m);
@@ -787,6 +811,7 @@ function lireSaisieIA(txt){
     const nbc = t === 'NOUVEAU' ? 4 : 3, texte = c.slice(nbc - 1).join(' | ');
     if (c.length < nbc || !texte) return dit(`il manque un champ (${nbc} champs séparés par | attendus)`);
     if (texte.length > 220) dit(`texte trop long (${texte.length} caractères, 220 maximum)`);
+    if (t === 'INFO' && dec.oubli && /^OUBLI DE SAISIE/.test(sansAcc(texte)) && dec.oubli.bats.every(b => texte.includes(b))) { oubliDit = true; infos.unshift(`${FERME} : ${texte}`); return; }
     compte[t]++;
     if (t === 'INFO' || t === 'NOUVEAU') { if (!batOk(c[1])) return dit(`bâtiment « ${c[1]} » inconnu pour ${FERME}`); }
     if (t === 'INFO') return infos.push(`${c[1]} : ${texte}`);
@@ -800,16 +825,17 @@ function lireSaisieIA(txt){
     if (t === 'CLOS') { maj[`carnet/${p.id}/etat`] = 'clos'; maj[`carnet/${p.id}/clos`] = now; maj[`carnet/${p.id}/bilan`] = texte; attend.delete(p.id); ouverts.delete(p.id); }
   });
   ouv.filter(p => aTraiter(p) && !vus.has(p.id)).forEach(p => err.push(`Point #${p.n} : la ferme a répondu, il faut une ligne RELANCE, SUITE ou CLOS`));
-  if (!compte.INFO) err.push('Il faut au moins une ligne INFO'); if (compte.INFO > 4) err.push(`${compte.INFO} lignes INFO, 4 maximum`);
+  if (dec.oubli && !oubliDit) err.push(`Il manque la ligne : INFO | ${FERME} | ${dec.oubli.ligne}`);
+  if (!compte.INFO && !oubliDit) err.push('Il faut au moins une ligne INFO'); if (compte.INFO > 4) err.push(`${compte.INFO} lignes INFO, 4 maximum`);
   if (attend.size > 3) err.push(`${attend.size} questions en attente, 3 maximum : en garder pour demain`); if (ouverts.size > 6) err.push(`${ouverts.size} points ouverts, 6 maximum`);
   maj[`notes/${cleM()}`] = {texte:`Dot – ${new Date().toLocaleDateString('fr-FR')} | ${FERME}\n${infos.join('\n')}`, important:false, ts:now};
-  return {err, maj, compte};
+  return {err, maj, compte, oubliDit};
 }
 $('fIA').addEventListener('submit', async e => { e.preventDefault(); const z = $('iaRetour'), b = $('fIA').querySelector('.prim'); if (!persoPret) return z.textContent = '❌ RIEN PUBLIÉ. Le carnet n\'est pas encore chargé.';
-  const {err, maj, compte} = lireSaisieIA($('iaSaisie').value);
+  const {err, maj, compte, oubliDit} = lireSaisieIA($('iaSaisie').value);
   if (err.length) return z.textContent = '❌ RIEN PUBLIÉ. À corriger :\n' + err.join('\n');
   b.disabled = true;
-  try { await ecrit(db.ref('panneau_afr/fermes/' + FERME).update(maj)); $('iaSaisie').value = ''; z.textContent = `✅ PUBLIÉ pour ${FERME} : ` + Object.entries(compte).filter(x => x[1]).map(([k,v]) => `${v} ${k}`).join(', '); }
+  try { await ecrit(db.ref('panneau_afr/fermes/' + FERME).update(maj)); $('iaSaisie').value = ''; z.textContent = `✅ PUBLIÉ pour ${FERME} : ` + Object.entries(compte).filter(x => x[1]).map(([k,v]) => `${v} ${k}`).concat(oubliDit ? 'oubli de saisie signalé' : []).join(', '); }
   catch(x) { z.textContent = '❌ RIEN PUBLIÉ. La base a refusé l\'enregistrement.'; } finally { b.disabled = false; } });
 
 // ── Pense-bête ───────────────────────────────────────────
