@@ -3225,17 +3225,20 @@ function buildComparisonBlockHtml(batName, s) {
   const prev = getPreviousLotProfile(batName);
   let cmpHtml = '';
   if (prev && prev.prof && prev.prof.ages) {
-    const pa = prev.prof.ages[age] || prev.prof.ages[String(age)];
+    const pAges = prev.prof.ages, nAges = buildAgeProfile(bat);
     const lotPrev = (prev.prof.meta && prev.prof.meta.lot) || prev.lk;
-    // Valeurs bande courante à l'âge
-    const curTp  = last.tp;
-    let cumMort = 0; s.forEach(x => cumMort += (x.mort || 0));
-    const curFin = last.fin;
-    const curMortPct = (curFin && curFin > 0) ? (cumMort / (curFin + cumMort) * 100) : null;
-    const curOac = (lookupOTV(bat, last.age) || {}).lot;
+    // Toujours la même semaine d'âge des deux côtés : la semaine en cours n'est pas finie, on ne la compare pas à une semaine entière.
+    const otv = lookupOTV(bat, last.age) || {}, semOac = otv.age != null ? Math.round(otv.age) : null;
+    const semFin = semOac != null && semOac >= age - 1 ? semOac : age - 1;          // dernière semaine terminée
+    const moy = l => l.length ? l.reduce((t, v) => t + v, 0) / l.length : null;
+    const tpPrev = x => pAges[Math.round(x.age)]?.tp ?? null;
+    const sept = s.slice(-7).filter(x => x.tp != null), paires = sept.filter(x => tpPrev(x) != null), jours = paires.length ? paires : sept;
+    const semJours = [...new Set(jours.map(x => 'S' + Math.round(x.age)))].join('-');
+    const semPoids = Object.keys(nAges).map(Number).filter(a => a <= age && a > age - 5 && nAges[a].poids1).sort((a, b) => b - a);
+    const semP = semPoids.find(a => pAges[a]?.poids1) ?? semPoids[0];               // dernière pesée, à une semaine pesée aussi en N-1
 
     const rows = [];
-    const line = (label, cur, prevV, unit, betterHigh = true, dec = 1) => {
+    const line = (label, quand, cur, prevV, unit, betterHigh = true, dec = 1) => {
       if (cur == null && prevV == null) return;
       const diff = (cur != null && prevV != null) ? cur - prevV : null;
       let diffHtml = '—', col = 'var(--muted)';
@@ -3245,19 +3248,19 @@ function buildComparisonBlockHtml(batName, s) {
         diffHtml = `${diff >= 0 ? '+' : ''}${diff.toFixed(dec)}${unit}`;
       }
       rows.push(`<tr>
-        <td>${label}</td>
+        <td>${label} <span class="cmp-prev">${quand}</span></td>
         <td><b>${cur == null ? '—' : cur.toFixed(dec) + unit}</b></td>
         <td class="cmp-prev">${prevV == null ? '—' : prevV.toFixed(dec) + unit}</td>
         <td style="color:${col};font-weight:700">${diffHtml}</td>
       </tr>`);
     };
-    line('Taux de ponte',      curTp,      pa ? pa.tp : null,        ' %', true);
-    line('Cumul OAC/♀',         curOac,     pa ? pa.oacCum : null,    '',   true);
-    line('Mortalité cumulée',  curMortPct, pa ? pa.mortCumPct : null, ' %', false);
-    line('Poids ♀ parc 1',      curFin!=null && last.poids1!=null ? last.poids1/1000 : null, pa && pa.poids1 ? pa.poids1/1000 : null, ' kg', true, 3);
+    line('Taux de ponte', `${jours.length} derniers jours, ${semJours}`, moy(jours.map(x => x.tp)), moy(paires.map(tpPrev)), ' %', true);
+    line('Cumul OAC/♀', `fin S${semOac}`, otv.lot, semOac != null ? pAges[semOac]?.oacCum : null, '', true);
+    line('Mortalité cumulée', `fin S${semFin}`, nAges[semFin]?.mortCumPct, pAges[semFin]?.mortCumPct, ' %', false);
+    if (semP != null) line('Poids ♀ parc 1', `S${semP}`, nAges[semP].poids1/1000, pAges[semP]?.poids1 ? pAges[semP].poids1/1000 : null, ' kg', true, 3);
 
     cmpHtml = `
-      <div class="cmp-head">Comparaison avec la bande précédente — <b>lot ${esc(String(lotPrev))}</b> · à <b>S${age}</b></div>
+      <div class="cmp-head">Comparaison avec la bande précédente — <b>lot ${esc(String(lotPrev))}</b>, aux mêmes semaines d'âge</div>
       <table class="cmp-table">
         <thead><tr><th>Indicateur</th><th>Bande N</th><th>Bande N-1</th><th>Écart</th></tr></thead>
         <tbody>${rows.join('')}</tbody>
