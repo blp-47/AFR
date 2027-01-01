@@ -1838,7 +1838,7 @@ const DEFAULT_THRESHOLDS = {
   cptNidO: 35, cptNidR: 50, cptSolO: 20, cptSolR: 30, cptRise: 40,   // compteur d'eau : % vs 7 j
   icO: 550, icR: 650                          // indice conso g aliment / OAC (objectif paramétrable, + bas = mieux)
 };
-const REFORM_AGE = 70; // Âge de réforme forcé pour les prévisions fin de lot
+const REFORM_AGE = 73; // Âge de réforme forcé pour les prévisions fin de lot
 let TH = loadThresholds();
 function loadThresholds() {
   try { const v = JSON.parse(localStorage.getItem('afr_th') || 'null'); return v ? {...DEFAULT_THRESHOLDS, ...v} : {...DEFAULT_THRESHOLDS}; }
@@ -2235,7 +2235,7 @@ function projectionFinLot(bat) {
   const last = s[s.length-1];
   const endAge = REFORM_AGE;
 
-  // Base de calcul : moyenne ORVIA/AFR de la colonne THÉORIE du cumul OAC/♀ à 70 semaines.
+  // Base de calcul : moyenne ORVIA/AFR de la colonne THÉORIE du cumul OAC/♀ à l'âge de réforme.
   // Le résultat final reste donc bien exprimé en OAC par cane de départ,
   // et non par cane encore vivante au jour affiché.
   const endThDetail = lookupTheoryCumulOACDetail(bat, endAge);
@@ -2251,7 +2251,7 @@ function projectionFinLot(bat) {
 
   // Méthode principale : cumul réel du lot + ce qu'il reste à produire selon THÉORIES colonne Z (Cumul OAC AFR),
   // corrigé du rythme réel des 4 dernières semaines. Le rythme compte de plus en plus avec l'âge
-  // (0 % à 40 sem, 100 % à 55 sem) : en début de lot il est trop instable pour être prolongé jusqu'à 70 sem.
+  // (0 % à 40 sem, 100 % à 55 sem) : en début de lot il est trop instable pour être prolongé jusqu'à la réforme.
   // La mortalité est déjà dedans : le cumul réel est exprimé par ♀ de départ.
   const ageCumul = d.otv.age ?? last.age;
   const zFin = getTheoryOtvAtAge(bat, endAge, 'AFR'), zAct = getTheoryOtvAtAge(bat, ageCumul, 'AFR');
@@ -2266,7 +2266,7 @@ function projectionFinLot(bat) {
     mortProj = { ...getMortalityProjectionFactor(bat, s, d, endAge), factor: null, impactOtv: null };
   } else if (endTh != null && currentTh != null && currentTh > 0) {
     // Secours si la colonne Z manque. Méthode assouplie :
-    // 1) on part de la moyenne ORVIA/AFR à 70 sem ;
+    // 1) on part de la moyenne ORVIA/AFR à l'âge de réforme ;
     // 2) on ajoute une partie de l'avance/retard actuel en OAC/♀ départ ;
     // 3) on corrige légèrement avec la tendance récente ;
     // 4) on pénalise seulement la surmortalité par rapport à la théorie.
@@ -2297,7 +2297,7 @@ function projectionFinLot(bat) {
     baseBeforeMort = endTh + ecartImpact + trendImpact;
     projectedOtv = baseBeforeMort * mortProj.factor;
     // Bornage terrain large : évite les valeurs aberrantes tout en laissant SG1 sortir vers 250 si elle est en avance.
-    projectedOtv = clamp(projectedOtv, 205, 260);
+    projectedOtv = clamp(projectedOtv, 205, 274);
     mortProj.impactOtv = projectedOtv - baseBeforeMort;
   } else if (endTh != null) {
     // Secours si la théorie actuelle manque mais que la théorie finale existe.
@@ -4126,7 +4126,7 @@ function renderFirebaseSnapshotCard(r) {
   const firstAlert = alerts[0]?.texte || 'RAS';
   const batClick = String(r.batiment || '').replace(/\\/g, '\\').replace(/'/g, "\\'");
   const projTxt = p.projectedOtv != null
-    ? `${fmt(p.projectedOtv,1)} OAC/♀ à ${fmt(p.endAge || 70,0)} sem · ${p.retard!=null ? (p.retard>=0?'avance ':'retard ') + (p.retard>=0?'+':'') + fmt(p.retard,1) : ''} · mortalité finale ${fmt(p.mortFinal)}${p.mortFinalPct!=null?' ('+fmt(p.mortFinalPct,1)+' %)':''}`
+    ? `${fmt(p.projectedOtv,1)} OAC/♀ à ${fmt(p.endAge || REFORM_AGE,0)} sem · ${p.retard!=null ? (p.retard>=0?'avance ':'retard ') + (p.retard>=0?'+':'') + fmt(p.retard,1) : ''} · mortalité finale ${fmt(p.mortFinal)}${p.mortFinalPct!=null?' ('+fmt(p.mortFinalPct,1)+' %)':''}`
     : '—';
   return `<div class="bat-card" onclick="openDetail('${batClick}')">
     <div class="card-head"><div><div class="card-bat-name">${esc(r.batiment)}</div><div class="card-bat-lot">Données relues depuis Firebase</div></div><div class="card-right"><div class="card-age">${fmt(d.age,0)} <span class="card-age-unit">sem</span></div><div class="card-date-str">${keyToFr(r.date || targetKey, false)}</div></div></div>
@@ -4283,12 +4283,12 @@ function resumeBat(b) {
   if (ok(t.alimAfr)) bornes.alim = [t.alimAfr, 5, 10];                                              // écart en %, dans les deux sens
   if (ok(t.mortSem) && d.fin_glob) bornes.mort7 = [t.mortSem * d.fin_glob, t.mortSem * d.fin_glob * 1.5];
   if (d.perte && ok(d.perte.th)) bornes.perte = [d.perte.th * 100, d.perte.th * 150];
-  if (d.otv && ok(d.otv.thAfr)) bornes.cumul = [d.otv.thAfr * 0.99, ok(d.otv.th) ? Math.min(d.otv.th, d.otv.thAfr * 0.99) : d.otv.thAfr * 0.95];
-  const orvia70 = getTheoryOtvAtAge(b, 70, 'ORVIA');
-  if (p && ok(p.endTh)) bornes.prev = [p.endTh * 0.99, ok(orvia70) ? Math.min(orvia70, p.endTh * 0.99) : p.endTh * 0.95];
+  if (d.otv && ok(d.otv.th)) bornes.cumul = [d.otv.th, d.otv.th * 0.98];                              // cumul par ♀ : théorie ORVIA
+  const orviaFin = getTheoryOtvAtAge(b, REFORM_AGE, 'ORVIA');
+  if (p && ok(p.endTh)) bornes.prev = [p.endTh * 0.99, ok(orviaFin) ? Math.min(orviaFin, p.endTh * 0.99) : p.endTh * 0.95];
   const mort7 = selectedSeries(b).slice(-7).reduce((n, x) => n + (x.mort || 0), 0);
   return { bornes, mort7, perte:d.perte && d.perte.lot != null ? d.perte.lot * 100 : null, lot:b.lot, courbe:j60.map(x => arr(x.tp)), theo:theo('ponteAfr'), theoO:theo('ponteOrvia'), age:d.age, eff:d.fin_glob, mort:d.mort_glob, ponte:d.taux_ponte, sol:d.pct_nids != null ? 100 - d.pct_nids : null, decl:d.decl_pct, oac:d.oac,
-    cumul:d.otv ? d.otv.lot : null, afr:d.otv ? d.otv.thAfr : null, prev:p ? p.projectedOtv : null, prevAfr:p ? p.endTh : null,
+    cumul:d.otv ? d.otv.lot : null, cumulTh:d.otv ? d.otv.th : null, prevAge:REFORM_AGE, prev:p ? p.projectedOtv : null, prevAfr:p ? p.endTh : null,
     eau:d.eau_L_tot, eauMl:d.eau_mLF, alim:d.alim_grsF, poids:d.poidsOAC ? d.poidsOAC.value : null,
     cpt:compteursEau(b).map(analyseCompteur).filter(a => a && a.key === d.actualKey).map(a => ({ nom:a.nom, l:a.l, normal:a.normal ?? null, etat:a.alerte ? a.alerte.level : '' })) };
 }

@@ -83,12 +83,14 @@ body.ferme .col.g:not(.soir) #c-suivi>h2{display:none}
 @media (prefers-reduced-motion:reduce){.oeuf .houle{animation:none}}
 .courbe{display:flex;flex-direction:column;min-width:0}
 .leg{display:flex;justify-content:space-between;gap:.6em;font-size:.9em;color:var(--doux);white-space:nowrap}
-.leg i{font-style:normal}.leg i+i{margin-left:.9em}.leg i.orv{color:var(--violet)}.leg i.orv::before{border-color:var(--violet);opacity:1}.leg i::before{content:"";display:inline-block;width:1.3em;border-top:2px dashed #fff;opacity:.75;vertical-align:middle;margin-right:.4em}
-.trace{position:relative;flex:1;min-height:4em;margin:.35em .4em .35em 2.7em}
-.trace svg{position:absolute;left:0;top:0;width:100%;height:100%;overflow:visible}
+.leg i{font-style:normal}.leg i+i{margin-left:.9em}.leg i.orv{color:var(--violet)}.leg i.orv::before{border-color:var(--violet);opacity:1}.leg i.moy::before{border-top:4px solid var(--jaune);border-radius:2px;opacity:1}@media (max-width:1240px){.leg{font-size:.82em}.leg .pt{display:none}}.leg i.pt::before{width:.5em;height:.5em;border:0;border-radius:50%;background:var(--jaune);opacity:.5}.leg i::before{content:"";display:inline-block;width:1.3em;border-top:2px dashed #fff;opacity:.75;vertical-align:middle;margin-right:.4em}
+.trace{position:relative;flex:1;min-height:4em;margin:.3em 2.5em 1.3em}
+.trace svg{position:absolute;left:0;top:0;width:100%;height:100%;overflow:hidden}
 .trace path{vector-effect:non-scaling-stroke}
 .trace .point{position:absolute;width:.62em;height:.62em;margin:-.31em 0 0 -.31em;border-radius:50%;background:var(--jaune);box-shadow:0 0 0 .22em rgba(255,200,61,.28)}
-.trace em{position:absolute;left:-3.4em;width:2.9em;text-align:right;font-style:normal;font-size:.78em;color:var(--doux);line-height:1}
+.trace em{position:absolute;left:-3.5em;width:3em;margin-top:-.5em;text-align:right;font-style:normal;font-size:.78em;color:var(--doux);line-height:1;white-space:nowrap}
+.trace em.fin{left:auto;right:-3.2em;width:2.6em;text-align:left;font-size:.86em;font-weight:700;color:#fff}.trace em.orv{color:var(--violet)}
+.trace em.jour{top:100%;margin:.4em 0 0 -1.5em;text-align:center}
 .cles{display:grid;grid-template-columns:repeat(3,auto);justify-content:space-between;gap:0 .6em}.cles .m{white-space:nowrap}
 .m small{display:block;font-size:.88em;color:var(--doux);line-height:1.15;white-space:nowrap}
 .m b{font-size:1.36em;font-weight:600;line-height:1.15;font-variant-numeric:tabular-nums;white-space:nowrap}
@@ -105,8 +107,8 @@ body.ferme .col.g:not(.soir) #c-suivi>h2{display:none}
 .pied{display:flex;justify-content:space-between;gap:.3em .8em;font-size:.93em;flex-wrap:wrap;border-top:1px solid var(--trait);padding-top:.4em}
 .pied .m{display:flex;align-items:baseline;gap:.35em;white-space:nowrap}.pied .m b{font-size:1.24em}
 /* ferme à un seul bâtiment de ponte : l'œuf prend la place */
-.bande.seule .milieu{grid-template-columns:12em minmax(0,1fr) minmax(0,13.5em)}.bande.seule .trace{max-height:13em}.bande.seule .courbe{justify-content:center}.bande.seule .milieu{align-items:center}.bande.seule .courbe,.bande.seule .oeuf{height:100%}
-.soir .bande{min-height:0}.soir .bande .pied,.soir .bande .leg,.soir .males .cles .m:nth-child(n+4){display:none}.soir .bande{padding:.35em 1em .3em}.soir #suivi{gap:.45em}.soir .bande header b{font-size:1.35em}.soir .bande .milieu{min-height:5em;padding:.1em 0}.soir .trace{min-height:2.4em}.soir .cpt{font-size:.86em}.soir .eaux{gap:.05em}.soir .m b{font-size:1.15em}.soir .males .tube{min-height:3.4em}
+.bande.seule .milieu{grid-template-columns:11em minmax(0,1fr) minmax(0,12em)}.bande.seule .trace{max-height:19em}.bande.seule .courbe{justify-content:center}.bande.seule .milieu{align-items:center}.bande.seule .courbe,.bande.seule .oeuf{height:100%}
+.soir .bande{min-height:0}.soir .bande .pied,.soir .bande .leg,.soir .males .cles .m:nth-child(n+4){display:none}.soir .bande{padding:.35em 1em .3em}.soir #suivi{gap:.45em}.soir .bande header b{font-size:1.35em}.soir .bande .milieu{min-height:5em;padding:.1em 0}.soir .trace{min-height:2.4em;margin:.4em .4em .4em 2.5em}.soir .trace em.fin,.soir .trace em.jour{display:none}.soir .cpt{font-size:.86em}.soir .eaux{gap:.05em}.soir .m b{font-size:1.15em}.soir .males .tube{min-height:3.4em}
 .males{flex:none;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,17em),1fr));gap:.7em}
 .males .bande{min-height:0;display:grid;grid-template-columns:2.6em minmax(0,1fr);gap:.2em 1em;border-radius:1.4em .5em 1.4em .5em}
 .males header{grid-column:2}.males header b{font-size:1.3em}
@@ -196,7 +198,7 @@ td small{font-weight:500;color:var(--doux);font-size:.72em}
 }
 @media (max-width:760px){
   body{font-size:15px}
-  .bande .milieu,.bande.seule .milieu{grid-template-columns:6.4em minmax(0,1fr)}.trace{margin-left:2.2em}.cles .m i{display:block;line-height:1}.cles .m small{font-size:.78em}.cles{gap:0 .3em}
+  .bande .milieu,.bande.seule .milieu{grid-template-columns:6.4em minmax(0,1fr)}.leg{flex-wrap:wrap;gap:0 .6em}.cles .m i{display:block;line-height:1}.cles .m small{font-size:.78em}.cles{gap:0 .3em}
   .b4,.b3{grid-template-columns:repeat(2,minmax(0,1fr))}td i{min-width:0;padding:.1em .35em}
   .tete{flex-wrap:wrap;gap:.3em 1em}#heure{font-size:2.6em}#btnReg{margin-left:auto;order:2}
   .astr{order:3;margin:0;width:100%}.astr div{text-align:left}
@@ -442,15 +444,25 @@ function oeuf(id, p, vise, viseO, etat){
     <g clip-path="url(#o${id})">${p === null || p === undefined ? '' : `<g class="houle" style="animation-delay:-3s"><path class="vague" d="${onde(7)}"/></g><g class="houle"><path class="plein" d="${onde(-5)}" transform="translate(0 3)"/></g>`}${viseO ? `<path class="vise orv" d="M0 ${y(viseO)}H100"/>` : ''}${vise ? `<path class="vise" d="M0 ${y(vise)}H100"/>` : ''}</g>
     <text x="50" y="86" class="${(p || 0) < 48 ? 'clair' : ''}">${val(p,1)}</text><text x="50" y="102" class="pc ${(p || 0) < 35 ? 'clair' : ''}">% de ponte</text></svg></div>`;
 }
-function courbe(x){
-  const c = x.courbe || [], t = x.theo || [], o = x.theoO || [], reel = c.filter(n => n !== null), tous = c.concat(t, o).filter(n => n !== null);
-  if (c.filter(n => n !== null).length < 2) return '<div class="trace"></div>';
-  // en entrée de ponte les théories partent de très bas : on ne laisse pas l'échelle écraser la courbe réelle
-  const bas = Math.floor(Math.max(Math.min(...tous), Math.min(...reel) - 10) - 1), haut = Math.ceil(Math.max(...tous) + 1), X = i => i / (c.length - 1) * 100, Y = n => (haut - n) / (haut - bas) * 100;
-  const ligne = l => { let d = '', m = true; l.forEach((n,i) => { if (n === null || n < bas) return; d += (m ? 'M' : 'L') + X(i).toFixed(2) + ' ' + Y(n).toFixed(2); m = false; }); return d; };
-  const der = c.length - 1 - [...c].reverse().findIndex(n => n !== null), prem = c.findIndex(n => n !== null);
-  return `<div class="trace"><svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><path d="${ligne(c)}L${X(der)} 100L${X(prem)} 100Z" fill="rgba(255,200,61,.16)"/><path d="${ligne(t)}" fill="none" stroke="#fff" stroke-opacity=".75" stroke-width="2" stroke-dasharray="5 5"/><path d="${ligne(o)}" fill="none" stroke="#b9a5ff" stroke-width="2.5" stroke-dasharray="5 5"/><path d="${ligne(c)}" fill="none" stroke="#ffc83d" stroke-width="3" stroke-linejoin="round"/></svg>
-    <em style="top:0">${haut} %</em><em style="bottom:0">${bas} %</em><span class="point" style="left:${X(der)}%;top:${Y(c[der])}%"></span></div>`;
+// Moyenne sur 7 jours centrée : tendance de la ponte, et théories sans marches d'escalier
+const lisse = l => l.map((n,i) => { if (n === null) return null; const v = l.slice(Math.max(0, i - 3), i + 4).filter(y => y !== null); return v.reduce((a,b) => a + b, 0) / v.length; });
+function courbe(x, date, grand){
+  const c = x.courbe || [], t = x.theo || [], o = x.theoO || [], reel = c.filter(n => n !== null), n = c.length;
+  if (c.slice(-42).filter(v => v !== null).length < 2) return '<div class="trace"></div>';
+  const der = l => l.length ? l[l.length - 1] : null, fins = [der(t), der(o)].filter(v => v !== null);
+  // Échelle serrée sur les 6 dernières semaines et les théories du jour ; la montée en ponte et ses théories, très basses, sortent du cadre
+  const max = Math.max(...reel, ...fins), bas = Math.min(...(c.slice(-42).filter(v => v !== null)), ...fins) - .6, haut = Math.max(max, ...t.filter(v => v !== null && v < max + 3)) + .6;
+  const pas = [1,2,5,10,20,50].find(p => (haut - bas) / p <= (grand ? 5 : 3)) || 50;
+  const X = i => i / (n - 1) * 100, Y = v => (haut - v) / (haut - bas) * 100;
+  const ligne = l => { let d = '', m = true; l.forEach((v,i) => { if (v === null) { m = true; return; } d += (m ? 'M' : 'L') + X(i).toFixed(2) + ' ' + Y(v).toFixed(2); m = false; }); return d; };
+  const grille = []; for (let v = Math.ceil(bas / pas) * pas; v <= haut; v += pas) grille.push(v);
+  const lt = lisse(t), lo = lisse(o), fin = n - 1 - [...c].reverse().findIndex(v => v !== null);
+  // Valeurs des théories au bout des lignes, écartées si elles se touchent
+  const e = [[der(t), der(lt), 'afr'], [der(o), der(lo), 'orv']].filter(a => a[0] !== null).map(a => [a[0], Y(a[1]), a[2]]).sort((a,b) => a[1] - b[1]), ecart = grand ? 9 : 19;
+  if (e.length === 2 && e[1][1] - e[0][1] < ecart) { const m = Math.min(100 - ecart / 2, Math.max(ecart / 2, (e[0][1] + e[1][1]) / 2)); e[0][1] = m - ecart / 2; e[1][1] = m + ecart / 2; }
+  const dates = []; for (let i = n - 1; i >= 0; i -= grand ? 14 : 28) { const d = new Date(date + 'T12:00'); d.setDate(d.getDate() - (n - 1 - i)); dates.push([X(i), jourMois(cle(d))]); }
+  return `<div class="trace"><svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><path d="${grille.map(v => `M0 ${Y(v).toFixed(2)}H100`).join('')}" stroke="#fff" stroke-opacity=".13" stroke-width="1"/><path d="${c.map((v,i) => v === null || v < bas ? '' : `M${X(i).toFixed(2)} ${Y(v).toFixed(2)}h0`).join('')}" stroke="#ffc83d" stroke-opacity=".42" stroke-width="${grand ? 7 : 5}" stroke-linecap="round"/><path d="${ligne(lt)}" fill="none" stroke="#fff" stroke-opacity=".85" stroke-width="2.5" stroke-dasharray="9 6"/><path d="${ligne(lo)}" fill="none" stroke="#b9a5ff" stroke-width="2.5" stroke-dasharray="9 6"/><path d="${ligne(lisse(c))}" fill="none" stroke="#ffc83d" stroke-width="${grand ? 5 : 4}" stroke-linejoin="round" stroke-linecap="round"/></svg>
+    ${grille.map(v => `<em style="top:${Y(v)}%">${v} %</em>`).join('')}${e.map(a => `<em class="fin ${a[2]}" style="top:${a[1]}%">${fr(a[0])}</em>`).join('')}${dates.map(d => `<em class="jour" style="left:${d[0]}%">${d[1]}</em>`).join('')}<span class="point" style="left:${X(fin)}%;top:${Y(c[fin])}%"></span></div>`;
 }
 function compteurs(l){
   if (!l || l.length < 2) return '';
@@ -466,12 +478,12 @@ function afficheSuivi(){
   const f = l.filter(b => !b.resume.male).map((b, i) => { const x = b.resume, q = x.bornes || {}, der = l => l && l.length ? l[l.length - 1] : null;
     return `<article class="bande ${seule ? 'seule' : ''}"><header><b>${esc(b.bat)}</b>${age(b)}<span class="sante ${b.score >= 85 ? 'v' : b.score >= 70 ? 'o' : 'r'}">Santé ${esc(b.score)}/100</span></header>
       <div class="milieu">${oeuf(i, x.ponte, der(x.theo), der(x.theoO), coulAfr(x.ponte, q.ponte, true, 85, 80))}
-        <div class="courbe"><div class="leg"><span>Ponte sur 60 jours</span><span><i>théorie AFR</i><i class="orv">ORVIA</i></span></div>${courbe(x)}
-          <div class="cles">${mesure('OAC du jour', val(x.oac), coulAfr(x.oac, q.oac, true))}${mesure('Cumul par ♀', val(x.cumul,1), coulAfr(x.cumul, q.cumul, true), x.afr != null && x.cumul != null ? 'AFR ' + signe(x.cumul - x.afr) : '')}${mesure('Prévu à 70 sem', val(x.prev,0), coulAfr(x.prev, q.prev, true), x.prevAfr ? 'AFR ' + val(x.prevAfr) : '')}</div></div>
+        <div class="courbe"><div class="leg"><span><i class="moy">Ponte, moyenne 7 j</i><i class="pt">jour</i></span><span><i>AFR</i><i class="orv">ORVIA</i></span></div>${courbe(x, b.date, seule)}
+          <div class="cles">${mesure('OAC du jour', val(x.oac), coulAfr(x.oac, q.oac, true))}${mesure('Cumul par ♀', val(x.cumul,1), coulAfr(x.cumul, q.cumul, true), x.cumulTh != null && x.cumul != null ? signe(x.cumul - x.cumulTh) : '')}${mesure(`Prévu à ${val(x.prevAge ?? 73)} sem`, val(x.prev,0), coulAfr(x.prev, q.prev, true), x.prevAfr ? 'AFR ' + val(x.prevAfr) : '')}</div></div>
         <div class="eaux ${(x.cpt || []).length < 4 ? 'deux' : ''}"><div class="tot">${mesure('Eau du jour', val(x.eau,0,' L'), '', val(x.eauMl,0,' ml/♀'))}</div>${compteurs(x.cpt)}</div></div>
       <div class="pied">${mesure('Au sol', val(x.sol,1,' %'), coulSol(x.sol))}${mesure('Déclassés', val(x.decl,1,' %'), coulAfr(x.decl, q.decl, false, 3, 4))}${mesure('Morts', val(x.mort), coulAfr(x.mort7, q.mort7), x.mort7 === undefined ? '' : `${val(x.mort7)} en 7 j`)}${mesure('Effectif', val(x.eff), coulAfr(x.perte, q.perte), x.perte == null ? '' : '−' + val(x.perte,1,' %'))}${mesure('Aliment', val(x.alim,0,' g'), q.alim && x.alim ? coul(Math.abs(x.alim / q.alim[0] - 1) * 100, q.alim[1], q.alim[2]) : '')}${mesure('Poids œuf', val(x.poids,1,' g'), coulAfr(x.poids, q.poids, true))}</div></article>`; }).join('');
   const m = l.filter(b => b.resume.male).map(b => { const x = b.resume, d = x.testes ? x.ok / x.testes * 100 : null;
-    return `<article class="bande"><div class="tube" role="img" aria-label="Donneurs ${val(d)} %"><u style="height:${d || 0}%"></u></div><header><b>${esc(b.bat)} ♂</b>${age(b)}</header>
+    return `<article class="bande"><div class="tube" role="img" aria-label="Donneurs ${val(d)} %"><u style="height:${d || 0}%"></u></div><header><b>${esc(b.bat)}&nbsp;♂</b><span>${val(x.age)} sem.${b.date < auj ? `, au ${jourMois(b.date)}` : ''}</span></header>
       <div class="cles">${mesure('Donneurs', val(d,0,' %'), '', x.testes ? `${x.ok}/${x.testes}` : '')}${mesure('Tubes', val(x.tubes,1), '', x.donDate ? 'le ' + jourMois(x.donDate) : '')}${mesure('Effectif', val(x.eff))}${mesure('Eau', val(x.eau,0,' L'), 'eau', '')}${mesure('Par animal', val(x.eauMl,0,' ml'))}${mesure('Temp.', x.tMin == null ? '–' : `${fr(x.tMin)}–${fr(x.tMax)} °C`)}</div></article>`; }).join('');
   $('suivi').innerHTML = l.length ? f + (m ? `<div class="males">${m}</div>` : '') : '<div class="vide">Aucune donnée reçue de cette ferme</div>';
 }
