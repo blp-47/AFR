@@ -530,12 +530,12 @@ let moteur = null;
 function lanceMoteur(actif){
   if (!actif) { if (moteur) { moteur.remove(); moteur = null; } return; }
   if (moteur) return;
-  moteur = document.createElement('iframe'); moteur.hidden = true; moteur.title = 'Calculs SuiviBandes'; moteur.src = 'SuiviBandes.html?panneau=1';
+  moteur = document.createElement('iframe'); moteur.hidden = true; moteur.title = 'Calculs SuiviBandes'; moteur.src = 'SuiviBandes.html?panneau=1&v=' + (Date.parse(document.lastModified) || 0);
   document.body.appendChild(moteur);
 }
 addEventListener('message', e => {
   if (!moteur || e.source !== moteur.contentWindow || !e.data || e.data.source !== 'suivibandes') return;
-  bandes = e.data; affichePageIA(); afficheBandes(); afficheSuivi(); afficheResultats();
+  bandes = e.data; affichePageIA(); afficheBandes(); afficheSuivi(); afficheResultats(); ajusteIA();
 });
 
 // ── Résultats des fermes ─────────────────────────────────
@@ -639,8 +639,13 @@ function afficheIA(){
 }
 // Réduit les lettres de « À surveiller » et « Analyse IA » jusqu'à ce que tout tienne sans défiler
 function ajusteIA(){
+  const gr = document.querySelector('.grille'), debord = () => ['suivi','bandes','notes','planning'].some(k => $(k).offsetParent && $(k).scrollHeight > $(k).clientHeight + 1);
+  for (let t = 1; t >= .78; t -= .02) { gr.style.fontSize = t < 1 ? t + 'em' : ''; ajusteTexteIA(); if (!FERME || !debord()) break; }
+}
+function ajusteTexteIA(){
   const qr = $('iaQR').querySelector('svg');       // QR code : un nombre entier de pixels par carré, sinon les téléphones le lisent mal
-  if (qr && !$('iaQR').hidden && $('iaQR').clientWidth) { const r = window.devicePixelRatio || 1, c = Math.max(3, Math.round($('iaQR').clientWidth * r / 35)) * 35 / r; qr.style.width = qr.style.height = c + 'px'; }
+  $('iaQR').style.minWidth = '';
+  if (qr && !$('iaQR').hidden && $('iaQR').clientWidth) { const r = window.devicePixelRatio || 1, c = Math.max(3, Math.round($('iaQR').clientWidth * r / 35)) * 35 / r; qr.style.width = qr.style.height = $('iaQR').style.minWidth = c + 'px'; }
   const z = [$('ia'), $('bandes')], ici = !$('c-ia').hidden;
   document.querySelector('.col.d').classList.toggle('avecIA', ici);
   for (let t = 1; t >= .6; t -= .03) { z.forEach(e => e.style.fontSize = ici ? t + 'em' : ''); if (!ici || z.every(e => e.scrollHeight <= e.clientHeight + 1)) break; }
@@ -743,7 +748,8 @@ SUITE | #numéro | ce que montrent les chiffres (pas de réponse attendue)
 CLOS | #numéro | cause et solution, à garder en mémoire
 INFO | bâtiment | constat du jour, sans question
 Limites : 3 questions en attente et 6 points ouverts par ferme, 4 lignes INFO (au moins 1) sans compter la ligne d'oubli de saisie, sujet de 40 caractères, texte de 220 caractères.
-Toute réponse de la ferme doit recevoir une ligne RELANCE, SUITE ou CLOS.`;
+Toute réponse de la ferme doit recevoir une ligne RELANCE, SUITE ou CLOS.
+Mâles : ne jamais analyser les prélèvements (donneurs, tubes, semence). Seuls l'eau, la température et l'effectif sont à suivre.`;
 // Faut-il publier maintenant ? La page décide : tout est saisi et rien n'a bougé depuis CALME minutes, ou il est 17 h.
 const CALME = 30, FIN_SAISIE = 16*60 + 55;
 const minutesParis = () => { const [h,m] = new Date().toLocaleTimeString('fr-FR',{timeZone:'Europe/Paris',hour:'2-digit',minute:'2-digit'}).split(':').map(Number); return h*60 + m; };
@@ -771,7 +777,7 @@ function texteIA(){
   if (dec.oubli && !dec.fait) L.push('Ligne à recopier telle quelle dans l\'analyse (en plus des 4 lignes INFO) :', `INFO | ${FERME} | ${dec.oubli.ligne}`);
   L.push('', '1. CHIFFRES CALCULÉS PAR SUIVIBANDES');
   l.forEach(b => { const x = b.resume; L.push('', `${b.bat}, ${nb(x.age,' semaines',0)}, chiffres du ${jm(b.date)}${b.saisie && b.saisie.manque.length ? ` (${etatSaisie(b)})` : b.date < cle(decale(0)) ? ' (PAS ENCORE SAISI AUJOURD\'HUI)' : ''}`);
-    if (x.male) { L.push(`Effectif ${nb(x.eff,'',0)} ; eau ${nb(x.eau,' L',0)}, ${nb(x.eauMl,' ml par animal',0)} ; température ${nb(x.tMin)} à ${nb(x.tMax,' °C')}`, 'Prélèvements : ' + ((x.dons || []).map(y => `${jm(y.j)} ${y.ok}/${y.testes} donneurs (${nb(y.ok / y.testes * 100,' %',0)}), ${nb(y.tubes)} tubes`).join(' ; ') || 'aucun'), 'Eau des 8 derniers jours : ' + (x.eauJ || []).slice(-8).map(v => nb(v,'',0)).join(', ') + ' L'); }
+    if (x.male) { L.push(`Effectif ${nb(x.eff,'',0)} ; eau ${nb(x.eau,' L',0)}, ${nb(x.eauMl,' ml par animal',0)} ; température ${nb(x.tMin)} à ${nb(x.tMax,' °C')}`, 'Eau des 8 derniers jours : ' + (x.eauJ || []).slice(-8).map(v => nb(v,'',0)).join(', ') + ' L'); }
     else {
       const q = x.bornes || {};
       L.push(`Ponte ${nb(x.ponte,' %')} (théorie AFR ${nb(der(x.theo))}, ORVIA ${nb(der(x.theoO))}) ; au sol ${nb(x.sol,' %')} ; déclassés ${nb(x.decl,' %')}${q.decl ? ` (AFR ${nb(q.decl[0])})` : ''} ; OAC ${nb(x.oac,'',0)}`,
@@ -810,6 +816,8 @@ function lireSaisieIA(txt){
     if (!(t in compte)) return dit('elle doit commencer par NOUVEAU, RELANCE, SUITE, CLOS ou INFO');
     const nbc = t === 'NOUVEAU' ? 4 : 3, texte = c.slice(nbc - 1).join(' | ');
     if (c.length < nbc || !texte) return dit(`il manque un champ (${nbc} champs séparés par | attendus)`);
+    const vise = t === 'NOUVEAU' || t === 'INFO' ? c[1] : (ouv.find(x => '#' + x.n === c[1].replace(/\s/g,'') || String(x.n) === c[1]) || {}).bat || '', dejaMale = batsIA().some(b => b.resume.male && (b.bat === vise || b.bat.startsWith(vise + ' ')));
+    if (t !== 'CLOS' && (/DONNEU/.test(sansAcc(lig)) || dejaMale && /PRELEV|TUBE|SEMENCE/.test(sansAcc(lig)))) return dit('pas d\'analyse des prélèvements des mâles, retirer cette ligne');
     if (texte.length > 220) dit(`texte trop long (${texte.length} caractères, 220 maximum)`);
     if (t === 'INFO' && dec.oubli && /^OUBLI DE SAISIE/.test(sansAcc(texte)) && dec.oubli.bats.every(b => texte.includes(b))) { oubliDit = true; infos.unshift(`${FERME} : ${texte}`); return; }
     compte[t]++;
@@ -864,7 +872,7 @@ let signal = null;
 function afficheSignal(){
   const l = Object.values(signal || {}).filter(s => s && typeof s === 'object' && !/(r[ée]solu|cl[ôo]tur|ferm[ée])/i.test(s.status || '') && (!FERME || String(s.farm || '').startsWith(FERME)))
     .sort((a,b) => String(b.time||'').localeCompare(String(a.time||'')));
-  const z = $('sig'); z.hidden = !l.length || !actif('signalements');
+  const z = $('sig'), avant = z.hidden; z.hidden = !l.length || !actif('signalements'); if (z.hidden !== avant) setTimeout(ajusteIA);
   if (l.length) z.textContent = `🚨 ${l.length} signalement${l.length>1?'s':''} ouvert${l.length>1?'s':''} · ${l.slice(0,2).map(s => `${s.farm||'?'} : ${s.description||s.type||''}`).join('  ·  ')}`;
 }
 
@@ -918,6 +926,16 @@ function tic(){
   if (d.getHours() !== heureCourante) { heureCourante = d.getHours(); nuit(); if (db) { afficheControles(); affichePlanning(); } }
   if (cle(d) !== jourCourant) { jourCourant = cle(d); if (db) { abonneControles(); afficheAstreinte(); afficheResultats(); affichePlanning(); majSemence(); } }
 }
+async function nouvelleVersion(){
+  if (!location.protocol.startsWith('http') || location.hash.length > 1) return;
+  try {
+    const r = await fetch(location.pathname, {method:'HEAD', cache:'no-store'}), t = Date.parse(r.headers.get('last-modified'));
+    if (!r.ok || !t || t <= Date.parse(document.lastModified) + 1000 || sessionStorage.versionVue === String(t)) return;
+    sessionStorage.versionVue = t;                    // une seule tentative par version
+    if (location.hash.length < 2) location.reload();
+  } catch(_){}
+}
+setInterval(nouvelleVersion, 10*60000);
 let verrou = null;
 async function garderAllume(){ try { if ('wakeLock' in navigator && !document.hidden && (!verrou || verrou.released)) verrou = await navigator.wakeLock.request('screen'); } catch(_){} }
 document.addEventListener('visibilitychange', garderAllume);
