@@ -319,7 +319,7 @@ td small{font-weight:500;color:var(--doux);font-size:.72em}
 </div>
 <div id="pageIA" class="page" hidden>
   <header><b id="titreIA">Page de l'IA</b><button class="versPanneau">Voir le panneau</button></header>
-  <div class="bloc"><pre id="iaTexte">Chargement…</pre></div>
+  <article class="bloc"><pre id="iaTexte">Chargement…</pre></article>
   <form class="bloc" id="fIA"><h3>Analyse du jour à publier</h3>
     <textarea id="iaSaisie" aria-label="Analyse du jour" placeholder="Une ligne par élément : NOUVEAU, RELANCE, SUITE, CLOS ou INFO"></textarea>
     <button class="prim">Vérifier et publier</button><div id="iaRetour" role="status"></div></form>
@@ -515,15 +515,15 @@ function afficheSuivi(){
   const age = b => `<span>${val(b.resume.age)} semaines${b.date < auj ? `, chiffres du ${jourMois(b.date)}` : ''}</span>`;
   const seule = l.filter(b => !b.resume.male).length === 1;
   const f = l.filter(b => !b.resume.male).map((b, i) => { const x = b.resume, q = x.bornes || {}, der = l => l && l.length ? l[l.length - 1] : null;
-    return `<article class="bande ${seule ? 'seule' : ''}"><header><b>${esc(b.bat)}</b>${age(b)}<span class="sante ${b.score >= 85 ? 'v' : b.score >= 70 ? 'o' : 'r'}">Santé ${esc(b.score)}/100</span></header>
+    return `<div class="bande ${seule ? 'seule' : ''}"><header><b>${esc(b.bat)}</b>${age(b)}<span class="sante ${b.score >= 85 ? 'v' : b.score >= 70 ? 'o' : 'r'}">Santé ${esc(b.score)}/100</span></header>
       <div class="milieu">${oeuf(i, x.ponte, der(x.theo), der(x.theoO), coulAfr(x.ponte, q.ponte, true, 85, 80))}
         <div class="courbe"><div class="leg"><span><i class="moy">Ponte, moyenne 7 j</i><i class="pt">jour</i></span><span><i>AFR</i><i class="orv">ORVIA</i></span></div>${courbe(x, b.date, seule)}
           <div class="cles">${mesure('OAC du jour', val(x.oac), coulAfr(x.oac, q.oac, true))}${mesure('Cumul par ♀', val(x.cumul,1), coulAfr(x.cumul, q.cumul, true), x.cumulTh != null && x.cumul != null ? signe(x.cumul - x.cumulTh) : '')}${mesure(`Prévu à ${val(x.prevAge ?? 73)} sem`, val(x.prev,0), coulAfr(x.prev, q.prev, true), x.prevAfr ? 'AFR ' + val(x.prevAfr) : '')}</div></div>
         <div class="eaux ${(x.cpt || []).length < 4 ? 'deux' : ''}"><div class="tot">${mesure('Eau du jour', val(x.eau,0,' L'), '', val(x.eauMl,0,' ml/♀'))}</div>${compteurs(x.cpt)}</div></div>
-      <div class="pied">${mesure('Au sol', val(x.sol,1,' %'), coulSol(x.sol))}${mesure('Déclassés', val(x.decl,1,' %'), coulAfr(x.decl, q.decl, false, 3, 4))}${mesure('Morts', val(x.mort), coulAfr(x.mort7, q.mort7), x.mort7 === undefined ? '' : `${val(x.mort7)} en 7 j`)}${mesure('Effectif', val(x.eff), coulAfr(x.perte, q.perte), x.perte == null ? '' : '−' + val(x.perte,1,' %'))}${mesure('Aliment', val(x.alim,0,' g'), q.alim && x.alim ? coul(Math.abs(x.alim / q.alim[0] - 1) * 100, q.alim[1], q.alim[2]) : '')}${mesure('Poids œuf', val(x.poids,1,' g'), coulAfr(x.poids, q.poids, true))}</div></article>`; }).join('');
+      <div class="pied">${mesure('Au sol', val(x.sol,1,' %'), coulSol(x.sol))}${mesure('Déclassés', val(x.decl,1,' %'), coulAfr(x.decl, q.decl, false, 3, 4))}${mesure('Morts', val(x.mort), coulAfr(x.mort7, q.mort7), x.mort7 === undefined ? '' : `${val(x.mort7)} en 7 j`)}${mesure('Effectif', val(x.eff), coulAfr(x.perte, q.perte), x.perte == null ? '' : '−' + val(x.perte,1,' %'))}${mesure('Aliment', val(x.alim,0,' g'), q.alim && x.alim ? coul(Math.abs(x.alim / q.alim[0] - 1) * 100, q.alim[1], q.alim[2]) : '')}${mesure('Poids œuf', val(x.poids,1,' g'), coulAfr(x.poids, q.poids, true))}</div></div>`; }).join('');
   const m = l.filter(b => b.resume.male).map(b => { const x = b.resume, d = x.testes ? x.ok / x.testes * 100 : null;
-    return `<article class="bande"><div class="tube" role="img" aria-label="Donneurs ${val(d)} %"><u style="height:${d || 0}%"></u></div><header><b>${esc(b.bat)}&nbsp;♂</b><span>${val(x.age)} sem.${b.date < auj ? `, au ${jourMois(b.date)}` : ''}</span></header>
-      <div class="cles">${mesure('Donneurs', val(d,0,' %'), '', x.testes ? `${x.ok}/${x.testes}` : '')}${mesure('Tubes', val(x.tubes,1), '', x.donDate ? 'le ' + jourMois(x.donDate) : '')}${mesure('Effectif', val(x.eff))}${mesure('Eau', val(x.eau,0,' L'), 'eau', '')}${mesure('Par animal', val(x.eauMl,0,' ml'))}${mesure('Temp.', x.tMin == null ? '–' : `${fr(x.tMin)}–${fr(x.tMax)} °C`)}</div></article>`; }).join('');
+    return `<div class="bande"><div class="tube" role="img" aria-label="Donneurs ${val(d)} %"><u style="height:${d || 0}%"></u></div><header><b>${esc(b.bat)}&nbsp;♂</b><span>${val(x.age)} sem.${b.date < auj ? `, au ${jourMois(b.date)}` : ''}</span></header>
+      <div class="cles">${mesure('Donneurs', val(d,0,' %'), '', x.testes ? `${x.ok}/${x.testes}` : '')}${mesure('Tubes', val(x.tubes,1), '', x.donDate ? 'le ' + jourMois(x.donDate) : '')}${mesure('Effectif', val(x.eff))}${mesure('Eau', val(x.eau,0,' L'), 'eau', '')}${mesure('Par animal', val(x.eauMl,0,' ml'))}${mesure('Temp.', x.tMin == null ? '–' : `${fr(x.tMin)}–${fr(x.tMax)} °C`)}</div></div>`; }).join('');
   $('suivi').innerHTML = l.length ? f + (m ? `<div class="males">${m}</div>` : '') : '<div class="vide">Aucune donnée reçue de cette ferme</div>';
 }
 let moteur = null;
